@@ -234,6 +234,14 @@ nmp-player,
 .nmpv3-player[data-position="bottom-left"] { bottom: 20px; left: 20px; }
 .nmpv3-player[data-position="bottom-right"] { right: 20px; bottom: 20px; }
 
+/*
+ * static 布局下歌单是撑开文档流的，展开瞬间会把宿主内容顶下去 358px。
+ * 给 margin-bottom 加一段同步过渡，视觉上是被推开而不是跳一下。
+ */
+.nmpv3-player[data-position="static"] {
+  transition: margin-bottom 210ms cubic-bezier(0.18, 0.9, 0.2, 1);
+}
+
 .nmpv3-player[data-position="static"].nmpv3-playlist-open {
   margin-bottom: min(358px, calc(100vh - 146px));
 }
@@ -519,6 +527,12 @@ nmp-player,
   line-height: 1.35;
 }
 
+/* 占位文案：与真实歌词区分，避免被读成错误状态 */
+.nmpv3-lyric-original[data-placeholder="true"] {
+  color: var(--nmpv3-muted);
+  font-weight: 500;
+}
+
 .nmpv3-lyric-translation {
   color: var(--nmpv3-muted);
   font-size: calc(10px * var(--nmpv3-s));
@@ -534,6 +548,8 @@ nmp-player,
 }
 
 .nmpv3-icon-button {
+  /* 供触屏命中区扩展用的定位锚点 */
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -585,10 +601,12 @@ nmp-player,
   transform: scale(0.94);
 }
 
+/* 播放键之前硬编码 36px，缩放档位调到 10 时其它控件都放大了、它还是原尺寸 */
 .nmpv3-play {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  position: relative;
+  width: calc(36px * var(--nmpv3-s));
+  height: calc(36px * var(--nmpv3-s));
+  min-width: calc(36px * var(--nmpv3-s));
   background: var(--nmpv3-accent);
   color: white;
   box-shadow:
@@ -1197,6 +1215,22 @@ nmp-player,
 
 .nmpv3-player.nmpv3-is-minimized.nmpv3-popping-left {
   animation: nmpv3-player-popout-left var(--nmpv3-popout-duration) var(--nmpv3-popout-ease) forwards;
+}
+
+/*
+ * 触屏命中区。
+ * 缩放档位调小之后按钮视觉尺寸会掉到 24px 上下，手指点不准；
+ * 这里不改视觉尺寸，只用伪元素把可点区域向外扩 6px，
+ * 既不影响布局，也避免相邻按钮互相遮挡。
+ */
+@media (hover: none) and (pointer: coarse) {
+  .nmpv3-icon-button::after,
+  .nmpv3-play::after {
+    position: absolute;
+    inset: -6px;
+    border-radius: inherit;
+    content: "";
+  }
 }
 
 @media (max-width: 520px), (hover: none) and (pointer: coarse) {

@@ -193,6 +193,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.bindEvents();
     this.bindAudioEvents();
     this.setupHotkeys();
+    this.setupPlaylistDismiss();
     this.setupDragAndDrop();
     this.applyRestoredPosition();
     this.applyResolvedTheme();
@@ -911,11 +912,63 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       this.updateView();
     });
     this.listen(this.elements.playlistButton, "click", () => {
-      this.isPlaylistOpen =
-        this.config.showPlaylist && this.playlist.length > 1
-          ? !this.isPlaylistOpen
-          : false;
-      this.updateView();
+      this.setPlaylistOpen(!this.isPlaylistOpen);
+    });
+
+    /*
+     * 配合 roving tabindex：列表里只有一行能 Tab 进来，
+     * 行间移动靠方向键，Home/End 到两端。
+     */
+    this.listen(this.elements.playlistList, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+      const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+
+      if (!keys.includes(e.key)) {
+        return;
+      }
+
+      const items = Array.from(
+        this.elements.playlistList.querySelectorAll<HTMLElement>(
+          `.${c.playlistItem}`,
+        ),
+      );
+
+      if (items.length === 0) {
+        return;
+      }
+
+      const current = items.indexOf(document.activeElement as HTMLElement);
+
+      if (current === -1) {
+        return;
+      }
+
+      let next = current;
+
+      switch (e.key) {
+        case "ArrowDown":
+          next = Math.min(items.length - 1, current + 1);
+          break;
+        case "ArrowUp":
+          next = Math.max(0, current - 1);
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = items.length - 1;
+          break;
+      }
+
+      if (next === current) {
+        return;
+      }
+
+      e.preventDefault();
+      items.forEach((item, index) => {
+        item.tabIndex = index === next ? 0 : -1;
+      });
+      items[next].focus();
     });
     this.listen(this.elements.minimizeButton, "click", () => {
       if (
@@ -1678,6 +1731,26 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
     this.idleTimer =
       getWindow()?.setTimeout(() => {
+        /*
+         * 到点了再核对一次真实状态。
+         *
+         * isHovering / isFocusedWithin 只在 pointerleave / focusout 里复位，
+         * 一旦这两个事件没送到（元素重渲染、焦点被浏览器收走），标志就残留成 true，
+         * 空闲停靠变成「看运气」：同一条件下有时 6 秒后停靠、有时一直不停。
+         * 这里直接问 DOM：真的还悬停/聚焦吗？不一致就以 DOM 为准纠正。
+         */
+        const root = this.elements.root;
+        const doc = root.ownerDocument;
+        const reallyHovering = root.matches?.(":hover") ?? false;
+        const reallyFocused =
+          doc?.activeElement != null && root.contains(doc.activeElement);
+
+        if (reallyHovering || reallyFocused) {
+          return;
+        }
+
+        this.isHovering = false;
+        this.isFocusedWithin = false;
         this.triggerIdleDock();
       }, 5000) ?? null;
   }
@@ -1887,6 +1960,79 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       .slice(0, 64) || "global";
 
     return `nmpv3:${key}`;
+  }
+
+  /**
+   * 歌单开合的统一切口。
+   *
+   * 之前只在按钮点击里就地改 isPlaylistOpen，没有别的关闭途径：
+   * Esc 不行、点面板外面不行、关闭后焦点也不回来。
+   * 收敛到一个方法，各条关闭路径都走它。
+   */
+  private setPlaylistOpen(open: boolean, restoreFocus = false): void {
+    const canOpen = this.config.showPlaylist && this.playlist.length > 1;
+    const next = canOpen ? open : false;
+
+    if (next === this.isPlaylistOpen) {
+      return;
+    }
+
+    this.isPlaylistOpen = next;
+    this.updateView();
+
+    if (!next && restoreFocus) {
+      this.elements.playlistButton.focus?.();
+    }
+  }
+
+  /** 歌单的两条额外关闭途径：Esc 与点击面板外部 */
+  private setupPlaylistDismiss(): void {
+    const doc = getDocument();
+
+    if (!doc) {
+      return;
+    }
+
+    this.listen(doc, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+
+      if (e.key !== "Escape" || !this.isPlaylistOpen) {
+        return;
+      }
+
+      e.preventDefault();
+      // 键盘关闭后焦点回到触发按钮，否则焦点会留在已隐藏的面板里
+      this.setPlaylistOpen(false, true);
+    });
+
+    this.listen(
+      doc,
+      "pointerdown",
+      (event) => {
+        if (!this.isPlaylistOpen) {
+          return;
+        }
+
+        const target = event.target as Node | null;
+
+        if (!target) {
+          return;
+        }
+
+        // 面板内部与触发按钮自己处理，其余位置一律关闭
+        if (this.elements.playlistPanel.contains(target)) {
+          return;
+        }
+
+        if (this.elements.playlistButton.contains(target)) {
+          return;
+        }
+
+        this.setPlaylistOpen(false);
+      },
+      // 捕获阶段：内部元素 stopPropagation 也不影响关闭
+      { capture: true },
+    );
   }
 
   private setupHotkeys(): void {

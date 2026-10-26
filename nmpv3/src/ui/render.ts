@@ -63,6 +63,7 @@ export interface NMPv3RenderedElements {
   modeButton: HTMLButtonElement;
   playlistButton: HTMLButtonElement;
   minimizeButton: HTMLButtonElement;
+  coverWrap: HTMLButtonElement;
   playlistPanel: HTMLElement;
   playlistList: HTMLElement;
   status: HTMLElement;
@@ -241,6 +242,7 @@ export function renderPlayerShell(
     modeButton,
     playlistButton,
     minimizeButton,
+    coverWrap,
     playlistPanel,
     playlistList,
     status,
@@ -264,6 +266,16 @@ export function updatePlayerView(
   elements.root.dataset.status = state.status;
   elements.root.classList.toggle(sc.isPlaying, state.isPlaying);
   elements.root.classList.toggle(sc.isMinimized, state.isMinimized);
+
+  /*
+   * 封面按钮承担两种动作：最小化时展开播放器，展开态跳转网易云单曲页。
+   * 之前 label 固定写「在网易云音乐打开当前歌曲」，
+   * 最小化时读屏会给出一个与真实动作不符的承诺。
+   */
+  elements.coverWrap.setAttribute(
+    "aria-label",
+    state.isMinimized ? "展开播放器" : "在网易云音乐打开当前歌曲",
+  );
   elements.root.classList.toggle(sc.playlistOpen, state.isPlaylistOpen);
   elements.root.classList.toggle(sc.isArticle, config.embedMode === "article");
 
@@ -328,9 +340,21 @@ export function updatePlayerView(
   }
 
   const lyric = state.lyric;
+  const fallbackText = lyric?.text
+    ? ""
+    : lyricFallback(state.status, state.lyricStatus);
   elements.lyricOriginalText.textContent = state.showLyrics
-    ? lyric?.text || lyricFallback(state.status, state.lyricStatus)
+    ? lyric?.text || fallbackText
     : "";
+
+  /*
+   * 占位文案（加载中 / 纯音乐 / 无歌词）要走次要色。
+   * 真实歌词用 accent 混红是设计，但同一套颜色套在「正在加载歌词」上
+   * 会被当成错误提示 —— 红色在播放器里是有语义的。
+   */
+  elements.lyricOriginal.dataset.placeholder = String(
+    state.showLyrics && !lyric?.text && Boolean(fallbackText),
+  );
   elements.lyricTranslationText.textContent =
     state.showLyrics && lyric?.translation ? lyric.translation : "";
   elements.lyricTranslation.hidden = !state.showLyrics || !lyric?.translation;
@@ -338,6 +362,8 @@ export function updatePlayerView(
   syncMarquee(elements.lyricOriginal, elements.lyricOriginalText, "x");
   syncMarquee(elements.lyricTranslation, elements.lyricTranslationText, "x");
   elements.lyricsButton.classList.toggle(sc.active, state.showLyrics);
+  // 歌词开关是开关型控件，读屏需要 aria-pressed 才知道当前是开还是关
+  elements.lyricsButton.setAttribute("aria-pressed", String(state.showLyrics));
 
   setIconHtml(elements.playIcon, state.isPlaying ? icons.pause : icons.play);
   elements.playButton.setAttribute(
@@ -378,6 +404,8 @@ export function updatePlayerView(
   elements.modeButton.setAttribute("aria-label", playModeTitle(state.playMode));
   elements.modeButton.hidden = isSingleSong;
   elements.playlistButton.classList.toggle(sc.active, state.isPlaylistOpen);
+  // 歌单是展开型控件，aria-expanded 让读屏能报「已展开 / 已收起」
+  elements.playlistButton.setAttribute("aria-expanded", String(state.isPlaylistOpen));
   elements.playlistButton.hidden =
     !config.showPlaylist ||
     config.embedMode === "article" ||
@@ -581,11 +609,18 @@ function renderPlaylist(
     );
   let active: HTMLElement | undefined;
 
+  /*
+   * roving tabindex：整个列表只留一个 Tab 停靠点。
+   * 之前每行都是 tabIndex 0，1000 首就是 1000 个停靠点，
+   * 键盘用户要按上千次才能离开列表。行间移动交给方向键。
+   */
+  const focusableIndex = state.currentIndex >= 0 ? state.currentIndex : 0;
+
   items.forEach((item, index) => {
     const isActive = index === state.currentIndex;
     item.classList.toggle(sc.active, isActive);
     item.setAttribute("aria-current", isActive ? "true" : "false");
-    item.tabIndex = isOpen ? 0 : -1;
+    item.tabIndex = isOpen && index === focusableIndex ? 0 : -1;
 
     if (isActive) {
       active = item;
