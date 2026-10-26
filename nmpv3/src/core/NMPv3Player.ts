@@ -183,7 +183,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       volume: this.restoredState.volume ?? initialConfig.volume,
       showLyrics: this.restoredState.showLyrics ?? initialConfig.showLyrics,
     });
-    this.playMode = this.restoredState.playMode ?? "list";
+    // 存储里的 playMode 可能被写坏，必须做枚举校验，否则会拼出非法 class
+    this.playMode = normalizePlayMode(this.restoredState.playMode);
     this.lastVolumeBeforeMute = this.config.volume || 0.8;
     this.api = new NeteaseApiClient(this.config.apiBaseUrl);
     // 先渲染 UI 骨架，触发 ready 事件后再异步加载歌曲数据
@@ -852,6 +853,35 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       (ratio) => this.setVolume(ratio),
       (ratio) => this.setVolume(ratio),
     );
+
+    // 音量条同样要能用键盘调：role="slider" 却不响应方向键等于没做完
+    this.listen(this.elements.volumeTrack, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+      const step = e.shiftKey ? 0.2 : 0.05;
+      let next: number | null = null;
+
+      switch (e.key) {
+        case "ArrowRight":
+        case "ArrowUp":
+          next = this.config.volume + step;
+          break;
+        case "ArrowLeft":
+        case "ArrowDown":
+          next = this.config.volume - step;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = 1;
+          break;
+        default:
+          return;
+      }
+
+      e.preventDefault();
+      this.setVolume(Math.min(1, Math.max(0, next)));
+    });
     this.listen(this.elements.lyricsButton, "click", () => {
       const showLyrics = !this.config.showLyrics;
       this.config = normalizeConfig({
@@ -1396,6 +1426,50 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         return;
       }
     });
+
+    /*
+     * 键盘操作：进度条是 role="slider"，必须能用方向键调。
+     * 之前聚焦后按任何键都没有反应，纯键盘用户无法快进。
+     * Shift 加速到 30s，PageUp/PageDown 直接跳 30s，Home/End 到两端。
+     */
+    this.listen(track, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+
+      if (this.duration <= 0) {
+        return;
+      }
+
+      const step = e.shiftKey ? 30 : 5;
+      let next: number | null = null;
+
+      switch (e.key) {
+        case "ArrowRight":
+        case "ArrowUp":
+          next = this.currentTime + step;
+          break;
+        case "ArrowLeft":
+        case "ArrowDown":
+          next = this.currentTime - step;
+          break;
+        case "PageUp":
+          next = this.currentTime + 30;
+          break;
+        case "PageDown":
+          next = this.currentTime - 30;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = this.duration;
+          break;
+        default:
+          return;
+      }
+
+      e.preventDefault();
+      this.seekTo(Math.min(this.duration, Math.max(0, next)));
+    });
   }
 
   /** 拖动中的进度预览：只更新界面与歌词，不触碰 audio */
@@ -1796,12 +1870,21 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   }
 
   private storagePrefix(config: NMPv3Config): string {
-    const key =
+    const raw =
       config.storageKey ||
       this.target.id ||
       (config.songId ? `song:${config.songId}` : "") ||
       (config.playlistId ? `playlist:${config.playlistId}` : "") ||
       "global";
+
+    /*
+     * storage-key 可能来自 HTML 属性或短代码，理论上可以是任意字符串。
+     * 只保留安全字符并限长，其余替换成下划线，避免拼出奇怪的 localStorage 键。
+     * 常规取值（song:123 / playlist:456 / 元素 id）不受影响。
+     */
+    const key = String(raw)
+      .replace(/[^a-zA-Z0-9:_-]/g, "_")
+      .slice(0, 64) || "global";
 
     return `nmpv3:${key}`;
   }
@@ -2678,6 +2761,11 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
     return null;
   }
+}
+
+/** 把任意来源的播放模式收敛到合法枚举 */
+function normalizePlayMode(value: unknown): NMPv3PlayMode {
+  return value === "single" || value === "shuffle" ? value : "list";
 }
 
 function nextPlayMode(mode: NMPv3PlayMode): NMPv3PlayMode {

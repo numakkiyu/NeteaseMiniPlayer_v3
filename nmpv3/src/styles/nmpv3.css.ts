@@ -21,7 +21,9 @@ nmp-player,
   --nmpv3-track: rgba(23, 25, 31, 0.12);
   --nmpv3-text: #2f333a;
   --nmpv3-muted: #66707d;
-  --nmpv3-faint: #929aa6;
+  /* 原 #929aa6 在 #fafafa 上只有 2.72:1，达不到 AA 的 4.5:1 */
+  --nmpv3-faint: #6b7480;
+  --nmpv3-danger: #c81e30;
   --nmpv3-border: rgba(24, 27, 32, 0.08);
   --nmpv3-shadow-light: rgba(255, 255, 255, 0.92);
   --nmpv3-shadow-dark: rgba(18, 21, 28, 0.13);
@@ -199,6 +201,7 @@ nmp-player,
   --nmpv3-text: #eff2f6;
   --nmpv3-muted: #b6beca;
   --nmpv3-faint: #858e9d;
+  --nmpv3-danger: #ff6b7a;
   --nmpv3-border: rgba(255, 255, 255, 0.08);
   --nmpv3-shadow-light: rgba(255, 255, 255, 0.04);
   --nmpv3-shadow-dark: rgba(0, 0, 0, 0.44);
@@ -787,12 +790,20 @@ nmp-player,
     -4px -4px 10px var(--nmpv3-shadow-light);
   z-index: 20;
   opacity: 0;
+  /*
+   * 关闭态必须同时关掉 visibility。
+   * 只关 opacity 与 pointer-events 的话，面板里的按钮仍在 Tab 序列里：
+   * 键盘与读屏用户会停在一块看不见的区域（axe 报 aria-hidden-focus）。
+   * visibility 的过渡延迟到收起动画结束，避免关闭时闪一下。
+   */
+  visibility: hidden;
   pointer-events: none;
   transform: translateY(-8px) scale(0.985);
   transform-origin: top center;
   clip-path: inset(0 0 100% 0 round 14px);
   transition:
     opacity 170ms ease,
+    visibility 0s linear 210ms,
     transform 210ms cubic-bezier(0.18, 0.9, 0.2, 1),
     clip-path 210ms cubic-bezier(0.18, 0.9, 0.2, 1);
   will-change: opacity, transform, clip-path;
@@ -800,19 +811,30 @@ nmp-player,
 
 .nmpv3-player.nmpv3-playlist-open .nmpv3-playlist-panel {
   opacity: 1;
+  /* 展开时立即可见，不能等收起那 210ms 的延迟 */
+  visibility: visible;
   pointer-events: auto;
   transform: translateY(0) scale(1);
   clip-path: inset(0 0 0 0 round 14px);
+  transition:
+    opacity 170ms ease,
+    visibility 0s,
+    transform 210ms cubic-bezier(0.18, 0.9, 0.2, 1),
+    clip-path 210ms cubic-bezier(0.18, 0.9, 0.2, 1);
 }
 
-.nmpv3-player[data-position^="bottom"] .nmpv3-playlist-panel {
+/*
+ * 朝上开由 JS 写入的 data-panel-side 决定，不再看 data-position 档位。
+ * 档位是配置，实际位置是运行时的 —— 拖到上半屏之后两者会分家。
+ */
+.nmpv3-player .nmpv3-playlist-panel[data-panel-side="top"] {
   top: auto;
   bottom: calc(100% + 10px);
   transform: translateY(8px) scale(0.985);
   transform-origin: bottom center;
 }
 
-.nmpv3-player[data-position^="bottom"].nmpv3-playlist-open .nmpv3-playlist-panel {
+.nmpv3-player.nmpv3-playlist-open .nmpv3-playlist-panel[data-panel-side="top"] {
   transform: translateY(0) scale(1);
 }
 
@@ -850,7 +872,13 @@ nmp-player,
     transform 160ms ease;
 }
 
-.nmpv3-player.nmpv3-playlist-open .nmpv3-playlist-item {
+/*
+ * 只给首屏的 12 行加入场动画。
+ * 之前所有行都有动画：打开 1000 首的歌单会同时启动上千个 animation，
+ * 实测出现 114ms 长任务与 1002 个动画，中低端机直接掉帧。
+ * 首屏之后的行直接显示，视觉上并无损失。
+ */
+.nmpv3-player.nmpv3-playlist-open .nmpv3-playlist-item:nth-child(-n + 12) {
   animation: nmpv3-playlist-item-in 180ms cubic-bezier(0.18, 0.9, 0.2, 1) both;
   animation-delay: var(--nmpv3-playlist-item-delay);
 }
@@ -923,7 +951,7 @@ nmp-player,
 
 .nmpv3-status {
   margin-top: 2px;
-  color: #d92336;
+  color: var(--nmpv3-danger);
   font-size: 12px;
   line-height: 1.25;
 }
@@ -1352,7 +1380,13 @@ nmp-player,
   .nmpv3-vinyl-ring,
   .nmpv3-icon-button,
   .nmpv3-playlist-panel,
-  .nmpv3-playlist-item {
+  .nmpv3-playlist-item,
+  /*
+   * 跑马灯之前漏在这里之外：溢出滚动靠 animation 往复位移，
+   * 降低动效偏好下应当停住，而不是继续匀速滑动。
+   */
+  .nmpv3-player [data-overflow="true"],
+  .nmpv3-player [data-overflow="true"] * {
     animation: none !important;
     transition: none !important;
   }

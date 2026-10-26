@@ -82,8 +82,48 @@ export function normalizeConfig(
     scale: normalizeScale(config.scale),
     palette: normalizePaletteId(config.palette),
     paletteFollowHost: normalizePaletteFollowHost(config.paletteFollowHost),
-    apiBaseUrl: config.apiBaseUrl ?? defaultConfig.apiBaseUrl,
+    apiBaseUrl: normalizeApiBaseUrl(config.apiBaseUrl, defaultConfig.apiBaseUrl),
   };
+}
+
+/**
+ * 校验接口基地址。
+ *
+ * apiBaseUrl 决定所有歌曲、歌单、歌词、音频地址的请求去向。
+ * 它可能来自 HTML 属性或短代码，必须限定协议、拒绝内嵌凭据，
+ * 非法值一律回落到默认值而不是原样使用。
+ * 允许相对路径（例如 "/api"）——部署在同源反代后面是常见用法。
+ */
+function normalizeApiBaseUrl(
+  value: unknown,
+  fallback: string | undefined,
+): string | undefined {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const raw = value.trim();
+
+  if (!raw) {
+    return fallback;
+  }
+
+  try {
+    const url = new URL(raw, "https://nmpv3.invalid/");
+
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return fallback;
+    }
+
+    // 不允许把凭据塞进 URL
+    if (url.username || url.password) {
+      return fallback;
+    }
+
+    return raw;
+  } catch {
+    return fallback;
+  }
 }
 
 export function mergeConfig(

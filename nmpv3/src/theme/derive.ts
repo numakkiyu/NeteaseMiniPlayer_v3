@@ -27,11 +27,18 @@ export interface DerivedPalette {
   };
 }
 
-/** 对比度门槛：正文 AAA、次要文字 AA、强调色 AA 大字 */
+/**
+ * 对比度门槛。
+ *
+ * text 7 是 AAA 正文，muted / faint 是辅助文字、字号偏小，
+ * 按 AA 的正文标准都要 4.5:1。原先 faint 只要求 3.2，
+ * 派生出来的次要文字在浅色底上实测只有 2.7~3.2，读不清。
+ * faint 提到 4.5 后与 muted 接近，muted 同步提到 5.0 以保留层级。
+ */
 const CONTRAST_TARGETS = {
   text: 7,
-  muted: 4.5,
-  faint: 3.2,
+  muted: 5,
+  faint: 4.5,
   accent: 3,
 };
 

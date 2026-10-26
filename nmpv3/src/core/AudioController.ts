@@ -1,3 +1,5 @@
+import { safeResourceUrl } from "../utils/url";
+
 /**
  * HTML5 Audio 封装层
  * 负责音频播放、暂停、seek、音量控制和事件订阅
@@ -37,9 +39,19 @@ export class AudioController {
   }
 
   setSrc(url: string): void {
-    if (this.currentSrc !== url || !this.audio.src) {
-      this.audio.src = url;
-      this.currentSrc = url;
+    /*
+     * 地址来自接口响应，先过协议白名单：
+     * javascript: / data: / blob: 这类不该出现在 audio.src 上。
+     */
+    const safe = safeResourceUrl(url);
+
+    if (!safe) {
+      return;
+    }
+
+    if (this.currentSrc !== safe || !this.audio.src) {
+      this.audio.src = safe;
+      this.currentSrc = safe;
     }
   }
 

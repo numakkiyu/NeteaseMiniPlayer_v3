@@ -1,5 +1,6 @@
 import { icons } from "./icons";
 import { getWindow } from "../utils/env";
+import { safeResourceUrl } from "../utils/url";
 import {
   classNames as c,
   cx,
@@ -159,7 +160,15 @@ export function renderPlayerShell(
   const currentTime = element("span", cx(c.time, c.currentTime));
   const progressTrack = element("button", c.progressTrack) as HTMLButtonElement;
   progressTrack.type = "button";
-  progressTrack.setAttribute("aria-label", "调整播放进度");
+  /*
+   * 进度条本质是一个滑块，需要 role/aria-valuenow 才读得出来。
+   * 之前只有 aria-label，读屏只会念「调整播放进度，按钮」，
+   * 既说不出当前时间，也没法用方向键调。
+   */
+  progressTrack.setAttribute("role", "slider");
+  progressTrack.setAttribute("aria-label", "播放进度");
+  progressTrack.setAttribute("aria-valuemin", "0");
+  progressTrack.setAttribute("aria-valuenow", "0");
   const progressBar = element("span", c.progressBar);
   progressTrack.append(progressBar);
   const totalTime = element("span", cx(c.time, c.totalTime));
@@ -170,7 +179,10 @@ export function renderPlayerShell(
   volume.innerHTML = icons.volume;
   const volumeTrack = element("button", c.volumeTrack) as HTMLButtonElement;
   volumeTrack.type = "button";
-  volumeTrack.setAttribute("aria-label", "调整音量");
+  volumeTrack.setAttribute("role", "slider");
+  volumeTrack.setAttribute("aria-label", "音量");
+  volumeTrack.setAttribute("aria-valuemin", "0");
+  volumeTrack.setAttribute("aria-valuemax", "100");
   const volumeBar = element("span", c.volumeBar);
   volumeTrack.append(volumeBar);
   volume.append(volumeTrack);
@@ -333,9 +345,31 @@ export function updatePlayerView(
     state.isPlaying ? "暂停" : "播放",
   );
   elements.progressBar.style.width = `${progressPercent(state.currentTime, state.duration)}%`;
+
+  // 同步滑块的可读状态，读屏与键盘用户据此得知当前位置
+  const total = state.duration > 0 ? state.duration : 0;
+  elements.progressTrack.setAttribute("aria-valuemax", String(Math.round(total)));
+  elements.progressTrack.setAttribute(
+    "aria-valuenow",
+    String(Math.round(state.currentTime)),
+  );
+  elements.progressTrack.setAttribute(
+    "aria-valuetext",
+    total > 0
+      ? `${formatTime(state.currentTime)} / ${formatTime(total)}`
+      : "尚未加载",
+  );
   elements.currentTime.textContent = formatTime(state.currentTime);
   elements.totalTime.textContent = formatDurationLabel(state.duration);
   elements.volumeBar.style.width = `${Math.round(state.volume * 100)}%`;
+  elements.volumeTrack.setAttribute(
+    "aria-valuenow",
+    String(Math.round(state.volume * 100)),
+  );
+  elements.volumeTrack.setAttribute(
+    "aria-valuetext",
+    `音量 ${Math.round(state.volume * 100)}%`,
+  );
   setIconHtml(
     elements.modeButton,
     `<span>${playModeIcon(state.playMode)}</span>`,
@@ -410,11 +444,41 @@ function applyRootConfig(root: HTMLElement, config: NMPv3Config): void {
   root.style.setProperty("--nmpv3-idle-opacity", String(config.idleOpacity));
 }
 
+/**
+ * 面板朝上还是朝下，按播放器在视口里的实际位置决定。
+ *
+ * 之前只看 data-position 档位（top-left / bottom-right 之类），
+ * 玩家把播放器拖到上半屏之后，面板仍然朝下开，直接开到屏幕外：
+ * 实测 top=8 时开歌单，panelTop = -349，可视高度为 0。
+ */
+function updatePanelSide(elements: NMPv3RenderedElements, isOpen: boolean): void {
+  if (!isOpen) {
+    return;
+  }
+
+  const view = elements.root.ownerDocument?.defaultView;
+
+  if (!view) {
+    return;
+  }
+
+  const rect = elements.root.getBoundingClientRect();
+  const panelHeight = Math.min(348, view.innerHeight - 156);
+  const spaceBelow = view.innerHeight - rect.bottom;
+  const spaceAbove = rect.top;
+  // 下方放不下、且上方更宽敞时朝上开
+  const side = spaceBelow < panelHeight + 16 && spaceAbove > spaceBelow ? "top" : "bottom";
+
+  elements.playlistPanel.dataset.panelSide = side;
+}
+
 function renderPlaylist(
   elements: NMPv3RenderedElements,
   state: NMPv3ViewState,
 ): void {
   const isOpen = state.isPlaylistOpen && state.playlist.length > 1;
+
+  updatePanelSide(elements, isOpen);
   const previousPanelState = elements.playlistPanel.dataset.state;
   const previousPlaylistSignature =
     elements.playlistList.dataset.playlistSignature;
@@ -468,10 +532,11 @@ function renderPlaylist(
       const item = element("button", c.playlistItem) as HTMLButtonElement;
       item.type = "button";
       item.dataset.index = String(index);
-      item.style.setProperty(
-        "--nmpv3-playlist-item-delay",
-        `${Math.min(index, 10) * 12}ms`,
-      );
+
+      // 错峰只对首屏有意义，后面几百行设了也不会被动画消费
+      if (index < 12) {
+        item.style.setProperty("--nmpv3-playlist-item-delay", `${index * 12}ms`);
+      }
 
       const number = element("span", c.playlistIndex);
       number.textContent = String(index + 1).padStart(2, "0");
@@ -480,8 +545,11 @@ function renderPlaylist(
       cover.alt = "";
       cover.loading = "lazy";
       cover.draggable = false;
-      if (song.picUrl) {
-        cover.src = song.picUrl;
+      // 封面同样过协议白名单，避免加载到意料之外的目标
+      const coverUrl = safeResourceUrl(song.picUrl);
+
+      if (coverUrl) {
+        cover.src = coverUrl;
       } else {
         cover.classList.add(c.noCover);
       }

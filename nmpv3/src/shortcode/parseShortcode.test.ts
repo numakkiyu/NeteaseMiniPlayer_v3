@@ -49,14 +49,26 @@ describe("parseShortcode", () => {
 
   it("parses wrapped shortcode content", () => {
     expect(
-      parseShortcode(
-        "{nmpv3:song=1901371647, api-base-url=/api/netease,\n lyric=false}",
-      ),
+      parseShortcode("{nmpv3:song=1901371647,\n lyric=false}"),
     ).toMatchObject({
       songId: "1901371647",
-      apiBaseUrl: "/api/netease",
       showLyrics: false,
     });
+  });
+
+  it("ignores keys that would redirect requests", () => {
+    /*
+     * 短代码是纯正文文本：任何能写评论、投稿、自定义 HTML 块的人都能投递。
+     * api-base-url 会改变所有请求的去向，storage-key 会改变持久化命名空间，
+     * 这两个键只允许走 HTML 属性或 JS 配置，不能从文本里进来。
+     */
+    const parsed = parseShortcode(
+      "{nmpv3:song=1901371647, api-base-url=https://attacker.example/, storage-key=hijack}",
+    );
+
+    expect(parsed?.apiBaseUrl).toBeUndefined();
+    expect(parsed?.storageKey).toBeUndefined();
+    expect(parsed?.songId).toBe("1901371647");
   });
 
   it("maps embed and legacy auto-pause shortcode semantics", () => {
