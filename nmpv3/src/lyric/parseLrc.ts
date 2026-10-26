@@ -110,10 +110,6 @@ export function mergeLyrics(
   });
 }
 
-function roundTime(time: number): number {
-  return Math.round(time * 100) / 100;
-}
-
 function toSeconds(
   minutes: string,
   seconds: string,
