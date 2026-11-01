@@ -1,0 +1,86 @@
+import type { BadgeDef, BadgeContext } from "../types";
+
+export const badges: BadgeDef[] = [
+  {
+    id: "first-step",
+    name: "启程",
+    desc: "完成第一节课程",
+    icon: "spark",
+    tier: "bronze",
+    check: (_u, c) => c.totalLessons >= 1,
+  },
+  {
+    id: "streak-3",
+    name: "连胜火花",
+    desc: "连续学习 3 天",
+    icon: "flame",
+    tier: "bronze",
+    check: (_u, c) => c.streak >= 3,
+  },
+  {
+    id: "streak-7",
+    name: "七日不辍",
+    desc: "连续学习 7 天",
+    icon: "flame",
+    tier: "silver",
+    check: (_u, c) => c.streak >= 7,
+  },
+  {
+    id: "xp-500",
+    name: "词汇猎人",
+    desc: "累计获得 500 XP",
+    icon: "bolt",
+    tier: "bronze",
+    check: (_u, c) => c.totalXp >= 500,
+  },
+  {
+    id: "xp-1500",
+    name: "长途旅人",
+    desc: "累计获得 1500 XP",
+    icon: "compass",
+    tier: "gold",
+    check: (_u, c) => c.totalXp >= 1500,
+  },
+  {
+    id: "polyglot",
+    name: "多语同行",
+    desc: "在 2 门以上语言中学习",
+    icon: "globe",
+    tier: "silver",
+    check: (_u, c) => c.languages >= 2,
+  },
+  {
+    id: "perfect",
+    name: "满分时刻",
+    desc: "单节课全部答对",
+    icon: "star",
+    tier: "silver",
+    check: (_u, c) => c.perfectLessons >= 1,
+  },
+  {
+    id: "listener",
+    name: "金耳朵",
+    desc: "完成 20 道听力题",
+    icon: "ear",
+    tier: "silver",
+    check: (_u, c) => c.skills.listening.attempts >= 20,
+  },
+  {
+    id: "speaker",
+    name: "开口者",
+    desc: "完成 15 次口语跟读",
+    icon: "mic",
+    tier: "silver",
+    check: (_u, c) => c.skills.speaking.attempts >= 15,
+  },
+  {
+    id: "grammar",
+    name: "语法匠",
+    desc: "语法正确率达到 80%（至少 20 题）",
+    icon: "book",
+    tier: "gold",
+    check: (_u, c) => c.skills.grammar.attempts >= 20 && c.skills.grammar.correct / c.skills.grammar.attempts >= 0.8,
+  },
+];
+
+export const badgeById = Object.fromEntries(badges.map((b) => [b.id, b]));
