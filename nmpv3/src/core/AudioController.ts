@@ -50,6 +50,7 @@ export class AudioController {
     }
 
     if (this.currentSrc !== safe || !this.audio.src) {
+      this.pendingSeek = null;
       this.audio.src = safe;
       this.currentSrc = safe;
     }

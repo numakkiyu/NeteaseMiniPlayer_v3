@@ -290,6 +290,29 @@ describe("NMPv3PlayerInstance async source handling", () => {
     expect(apiMocks.getLyrics).toHaveBeenCalledTimes(2);
   });
 
+  it("ignores the previous track's progress while resolving the next audio source", async () => {
+    const nextUrl = deferred<string>();
+    apiMocks.getSongUrl.mockReturnValueOnce(nextUrl.promise);
+    const player = createPlayer();
+    const audio = audioMocks.instances[0]!;
+    await player.loadPlaylistData({
+      songs: [
+        { id: "A", name: "Song A", url: "/a.mp3", duration: 60_000 },
+        { id: "B", name: "Song B", duration: 30_000 },
+      ],
+    });
+
+    const switching = player.next();
+    audio.stateOverride = { currentTime: 12, duration: 60, volume: 0.8 };
+    audio.emit("loadedmetadata");
+    audio.emit("timeupdate");
+    nextUrl.resolve("/b.mp3");
+    await switching;
+
+    expect(player.getCurrentSong()?.id).toBe("B");
+    expect(player.getState()).toMatchObject({ currentTime: 0, duration: 30 });
+  });
+
   it("ignores pre-metadata NaN duration timeupdate so song duration and seekTo stay intact", async () => {
     apiMocks.getLyrics.mockResolvedValue({ lrc: { lyric: "" } });
     const player = createPlayer();

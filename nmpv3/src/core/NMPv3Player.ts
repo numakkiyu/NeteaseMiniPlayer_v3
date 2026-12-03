@@ -190,6 +190,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   /** 本次按下时命中的元素，用于在 pointerup 判定"点击"落点 */
   private pressTarget: HTMLElement | null = null;
   private loadGeneration = 0;
+  private pendingAudioSourceGeneration: number | null = null;
   private lyricGeneration = 0;
   private lastProgressPersistedAt = 0;
   private destroyed = false;
@@ -1556,6 +1557,9 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   private bindAudioEvents(): void {
     this.cleanup.push(
       this.audio.on("loadedmetadata", () => {
+        if (this.pendingAudioSourceGeneration !== null) {
+          return;
+        }
         const audioState = this.audio.getState();
         if (
           Number.isFinite(audioState.currentTime) &&
@@ -1571,6 +1575,9 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         this.updateView();
       }),
       this.audio.on("timeupdate", () => {
+        if (this.pendingAudioSourceGeneration !== null) {
+          return;
+        }
         const audioState = this.audio.getState();
         // 元数据尚未就绪时忽略空资源重置产生的初始 timeupdate(0, NaN)，避免冲掉预设时长与预跳转进度
         if (
@@ -1730,8 +1737,11 @@ export class NMPv3PlayerInstance implements NMPv3Player {
      * 切歌意味着用户主动离开了那首，回头再放应当从头开始；
      * 暂停/离开页面仍然保留进度，由 persistProgress 负责。
      */
+    this.cancelProgressWrite();
     this.clearProgress();
 
+    // 音频地址更换前，媒体事件仍属于上一首曲目
+    this.pendingAudioSourceGeneration = generation;
     this.currentSong = song;
     this.currentTime = 0;
     this.duration = song.duration ? song.duration / 1000 : 0;
@@ -1752,6 +1762,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         return null;
       }
 
+      this.pendingAudioSourceGeneration = null;
       this.restoreProgress(song);
       await this.loadLyrics(song.id, generation);
 
@@ -1784,6 +1795,10 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       }
 
       return null;
+    } finally {
+      if (this.pendingAudioSourceGeneration === generation) {
+        this.pendingAudioSourceGeneration = null;
+      }
     }
   }
 
