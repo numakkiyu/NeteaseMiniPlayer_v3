@@ -47,6 +47,10 @@ export interface NMPv3Config {
   palette: NMPv3PaletteId;
   /** true = 色相与明暗都跟随宿主；false = 色相用色板，明暗用色板自带倾向 */
   paletteFollowHost: boolean;
+  /** 是否在浮动模式下启用流体贴边变形与速度耦合水滴跑马灯 */
+  fluidEdge: boolean;
+  /** 是否在浮动模式下显示外置随歌歌词胶囊（含跑马灯边缘伴随词条） */
+  followLyrics: boolean;
   apiBaseUrl?: string;
 }
 
@@ -115,6 +119,7 @@ export interface NMPv3Player {
   setTheme(theme: NMPv3Theme): void;
   setLayout(layout: NMPv3Layout): void;
   updateConfig(config: Partial<NMPv3Config>): Promise<void>;
+  getConfig?(): NMPv3Config;
   getState(): NMPv3State;
   getCurrentSong(): NMPv3Song | null;
   destroy(): void;
@@ -131,6 +136,7 @@ export interface NMPv3PlayerElement extends HTMLElement {
   loadPlaylist(playlistId: string): Promise<void>;
   seekTo(time: number): void;
   updateConfig(config: Partial<NMPv3Config>): Promise<void>;
+  getConfig?(): NMPv3Config | null;
   getState(): NMPv3State | null;
   getCurrentSong(): NMPv3Song | null;
 }

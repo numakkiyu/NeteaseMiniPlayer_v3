@@ -1,25 +1,19 @@
 # 快速开始
 
-本页给出开源仓库使用者最常见的两条路径：通过 CDN 嵌入，或通过 npm 包集成到前端项目。
+本页给出开源仓库使用者最常见的两条路径：通过 CDN 嵌入，或通过 npm 包集成到前端项目
 
 ## 通过 CDN 使用 NMPv3
 
-NMPv3 是推荐的默认嵌入方式：
+在页面中引入 NMPv3，并设置单曲或歌单 ID
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 
 <nmp-player
   playlist-id="14273792576"
   theme="auto"
   layout="compact"
 ></nmp-player>
-```
-
-生产站点建议固定版本号：
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
 ```
 
 ## 通过 npm 使用 NMPv3
@@ -76,7 +70,7 @@ pnpm add netease-mini-player-v3 netease-mini-player-v3-plus
 ```
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 <script>
   window.NMPv3PlusConfig = {
     apiBaseUrl: "/api/netease",
@@ -85,13 +79,13 @@ pnpm add netease-mini-player-v3 netease-mini-player-v3-plus
 </script>
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3-plus@3.0.1/dist/browser.js"
+  src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3-plus@latest/dist/browser.js"
 ></script>
 
 <nmp-player playlist-id="14273792576" layout="compact"></nmp-player>
 ```
 
-没有启用扩展时，Plus 不改变基础播放器的默认界面。
+没有启用扩展时，Plus 不改变基础播放器的默认界面
 
 ## 本地开发
 

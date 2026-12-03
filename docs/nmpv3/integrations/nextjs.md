@@ -1,6 +1,6 @@
 # Next.js
 
-Next.js 区分服务端组件与客户端组件。NMPv3 依赖浏览器全局对象，因此必须在客户端组件中使用，并通过 `useEffect` 动态导入自动注册入口。
+Next.js 区分服务端组件与客户端组件。NMPv3 依赖浏览器全局对象，因此必须在客户端组件中使用，并通过 `useEffect` 动态导入自动注册入口
 
 ## 前置环境依赖检查
 
@@ -106,7 +106,7 @@ export default function Page() {
 
 ### Pages Router 组件
 
-Pages Router 中同样使用 `"use client"` 组件，或在 `useEffect` 中动态导入。组件文件放在 `components/` 目录即可。
+Pages Router 中同样使用 `"use client"` 组件，或在 `useEffect` 中动态导入。组件文件放在 `components/` 目录即可
 
 ### 事件监听
 
@@ -202,7 +202,7 @@ export async function GET(request: Request) {
 }
 ```
 
-客户端设置 `api-base-url="/api/netease"`。
+客户端设置 `api-base-url="/api/netease"`
 
 ### 路由切换暂停
 
@@ -224,7 +224,7 @@ export function PauseOnNavigation() {
 
 ### 动态导入减少首屏 JS
 
-NMPv3 通过动态导入延迟加载，仅在需要播放器的页面触发网络请求。Next.js 的代码分割会自动处理该 chunk。
+NMPv3 通过动态导入延迟加载，仅在需要播放器的页面触发网络请求。Next.js 的代码分割会自动处理该 chunk
 
 ### 状态同步到 React
 
@@ -247,4 +247,4 @@ useEffect(() => {
 
 ### 与 Tailwind CSS 共存
 
-NMPv3 的样式不依赖 Tailwind，也不会被 Tailwind 的 Preflight 覆盖。使用默认布局即可，无需额外 CSS 配置。
+NMPv3 的样式不依赖 Tailwind，也不会被 Tailwind 的 Preflight 覆盖。使用默认布局即可，无需额外 CSS 配置

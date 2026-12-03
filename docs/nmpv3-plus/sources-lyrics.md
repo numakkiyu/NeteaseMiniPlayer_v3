@@ -1,6 +1,6 @@
 # 音乐源与歌词
 
-NMPv3+ 负责自定义音乐源和自定义歌词。NMPv3 轻量版只保留网易云音乐。
+NMPv3+ 负责自定义音乐源和自定义歌词。NMPv3 轻量版只保留网易云音乐
 
 ## 支持的来源类型
 
@@ -81,7 +81,7 @@ manual 适合完全由业务代码控制加载：
 runtime.registerSource(createManualSourceAdapter());
 ```
 
-业务逻辑中可以手动传入歌曲和歌词数据。
+业务逻辑中可以手动传入歌曲和歌词数据
 
 ## 自定义 API 来源
 
@@ -152,7 +152,7 @@ HTML 可以传入歌词文件：
 ></nmp-player>
 ```
 
-当 local JSON 歌曲包含 `lyricUrl` 和 `translationLyricUrl` 时，浏览器和 WordPress bootstrap 会在加载歌单后读取并合并歌词。
+当 local JSON 歌曲包含 `lyricUrl` 和 `translationLyricUrl` 时，浏览器和 WordPress bootstrap 会在加载歌单后读取并合并歌词
 
 ## PWA 缓存
 
@@ -162,7 +162,7 @@ HTML 可以传入歌词文件：
 await runtime.installPlugin(createPwaCachePlugin());
 ```
 
-它不进入 NMPv3 默认运行时。
+它不进入 NMPv3 默认运行时
 
 ## 来源开发检查
 

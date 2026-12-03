@@ -29,6 +29,8 @@ describe("NMPv3+ framework adapters", () => {
         translationLyricsUrl: "/lyrics/song.zh.lrc",
         hostSync: true,
         pageLinking: true,
+        fluidEdge: true,
+        followLyrics: false,
         lyric: false,
       }),
     ).toEqual({
@@ -45,6 +47,8 @@ describe("NMPv3+ framework adapters", () => {
       "translation-lyrics-url": "/lyrics/song.zh.lrc",
       "host-sync": true,
       "page-linking": true,
+      "fluid-edge": true,
+      "follow-lyrics": false,
       lyric: false,
     });
   });

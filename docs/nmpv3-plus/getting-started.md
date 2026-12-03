@@ -1,6 +1,6 @@
 # NMPv3+ 快速开始
 
-NMPv3+ 需要先有一个基础 NMPv3 播放器，Plus 框架在此基础上挂载插件、皮肤、音乐源、歌词和宿主联动。
+NMPv3+ 需要先有一个基础 NMPv3 播放器，Plus 框架在此基础上挂载插件、皮肤、音乐源、歌词和宿主联动
 
 ## 安装
 
@@ -29,7 +29,7 @@ pnpm add netease-mini-player-v3 netease-mini-player-v3-plus
 <nmp-player playlist-id="14273792576" layout="compact"></nmp-player>
 ```
 
-没有配置高级扩展时，播放器仍显示 NMPv3 的基础 compact UI。
+没有配置高级扩展时，播放器仍显示 NMPv3 的基础 compact UI
 
 ## 启用高级视觉
 
@@ -112,7 +112,7 @@ await createNMPv3PlusApp()
 
 ## 开发模式与生产模式
 
-Plus runtime 默认日志适合开发阶段排查插件、皮肤和来源加载问题。
+Plus runtime 默认日志适合开发阶段排查插件、皮肤和来源加载问题
 
 生产站点可以关闭默认日志：
 

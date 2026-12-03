@@ -1,6 +1,6 @@
 # 文档站源码
 
-本目录是 NeteaseMiniPlayer v3 的公开 VitePress 文档站源码，面向贡献者和普通使用
+本目录包含 NeteaseMiniPlayer v3 的简体中文文档和播放器演示
 
 ## 常用命令
 
@@ -13,7 +13,6 @@ pnpm docs:preview
 ## 主要入口
 
 - `index.md`：简体中文首页
-- `en/index.md`：英文首页
 - `guide/getting-started.md`：快速开始
 - `guide/cdn.md`：CDN 引用说明
 - `guide/custom-configuration.md`：自定义配置
@@ -22,6 +21,7 @@ pnpm docs:preview
 - `nmpv3/integrations/`：NMPv3 多技术栈接入教程
 - `nmpv3-plus/`：NMPv3+ 高级扩展框架文档
 - `public/demo/embed/index.html`：可独立运行的静态嵌入示例
+- `public/showcase/demo.html`：文档首页的交互演示
 
 ## 文档边界
 

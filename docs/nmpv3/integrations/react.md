@@ -1,6 +1,6 @@
 # React
 
-React 通过原生 Web Component 使用 NMPv3。由于 `<nmp-player>` 不是 React 组件，推荐用 `createElement` 渲染，避免 JSX 对未知标签的类型检查问题。
+React 通过原生 Web Component 使用 NMPv3。由于 `<nmp-player>` 不是 React 组件，推荐用 `createElement` 渲染，避免 JSX 对未知标签的类型检查问题
 
 ## 前置环境依赖检查
 
@@ -21,7 +21,7 @@ npm install netease-mini-player-v3
 import "netease-mini-player-v3/auto";
 ```
 
-导入后，`window.NMPv3` 会挂载到浏览器全局，且 `<nmp-player>` 自定义元素已注册。
+导入后，`window.NMPv3` 会挂载到浏览器全局，且 `<nmp-player>` 自定义元素已注册
 
 ### 全局 API 地址配置
 
@@ -95,7 +95,7 @@ declare namespace JSX {
 }
 ```
 
-将声明放入项目根目录的 `global.d.ts` 或 `nmpv3.d.ts` 中。
+将声明放入项目根目录的 `global.d.ts` 或 `nmpv3.d.ts` 中
 
 ### 事件监听
 
@@ -139,11 +139,11 @@ export function NMPv3Player() {
 
 ### React StrictMode 下重复挂载
 
-NMPv3 自定义元素注册为幂等操作，重复挂载不会导致错误。事件监听应在 `useEffect` 清理函数中移除。
+NMPv3 自定义元素注册为幂等操作，重复挂载不会导致错误。事件监听应在 `useEffect` 清理函数中移除
 
 ### 播放器实例无法获取
 
-React 中可通过 `window.NMPv3.getPlayers()` 获取所有实例，或通过 DOM 事件间接控制。
+React 中可通过 `window.NMPv3.getPlayers()` 获取所有实例，或通过 DOM 事件间接控制
 
 ## 进阶扩展开发方案
 
@@ -213,4 +213,4 @@ useEffect(() => {
 
 ### 与 UI 库共存
 
-NMPv3 样式由 JavaScript 注入页面 `<head>`，不会与 Tailwind CSS、Styled Components 产生样式冲突。React 项目中无需额外适配。
+NMPv3 样式由 JavaScript 注入页面 `<head>`，不会与 Tailwind CSS、Styled Components 产生样式冲突。React 项目中无需额外适配

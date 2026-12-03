@@ -109,6 +109,19 @@ describe("parseShortcode", () => {
       idleOpacity: 0.64,
     });
   });
+
+  it("parses fluid-edge and follow-lyrics shortcode options", () => {
+    expect(
+      parseShortcode(
+        "{nmpv3:song=1901371647, position=bottom-right, fluid-edge=false, follow-lyrics=false}",
+      ),
+    ).toMatchObject({
+      songId: "1901371647",
+      position: "bottom-right",
+      fluidEdge: false,
+      followLyrics: false,
+    });
+  });
 });
 
 describe("normalizeConfig", () => {
@@ -129,6 +142,14 @@ describe("normalizeConfig", () => {
     });
   });
 
+  it("enables fluidEdge and followLyrics by default in floating page mode", () => {
+    expect(normalizeConfig()).toMatchObject({
+      embedMode: "page",
+      fluidEdge: true,
+      followLyrics: true,
+    });
+  });
+
   it("forces article embeds to static mini players without page controls", () => {
     expect(
       normalizeConfig({
@@ -136,6 +157,8 @@ describe("normalizeConfig", () => {
         position: "bottom-right",
         showPlaylist: true,
         draggable: true,
+        fluidEdge: true,
+        followLyrics: true,
       }),
     ).toMatchObject({
       embedMode: "article",
@@ -143,6 +166,8 @@ describe("normalizeConfig", () => {
       position: "static",
       showPlaylist: false,
       draggable: false,
+      fluidEdge: false,
+      followLyrics: false,
     });
   });
 
@@ -165,6 +190,15 @@ describe("normalizeConfig", () => {
     ).toMatchObject({
       embed: true,
       embedMode: "article",
+    });
+
+    expect(
+      normalizeConfig(mergeConfig(normalizeConfig(), { embed: true })),
+    ).toMatchObject({
+      embed: true,
+      embedMode: "article",
+      layout: "mini",
+      position: "static",
     });
   });
 
@@ -235,6 +269,24 @@ describe("configFromElement", () => {
       embed: false,
       embedMode: "page",
       idleOpacity: 0.66,
+    });
+  });
+
+  it("reads fluid-edge and follow-lyrics element attributes", () => {
+    const element = {
+      getAttribute(name: string) {
+        const attributes: Record<string, string> = {
+          "fluid-edge": "false",
+          "follow-lyrics": "false",
+        };
+        return attributes[name] ?? null;
+      },
+      dataset: {},
+    } as unknown as HTMLElement;
+
+    expect(configFromElement(element)).toMatchObject({
+      fluidEdge: false,
+      followLyrics: false,
     });
   });
 });

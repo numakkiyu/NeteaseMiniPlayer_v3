@@ -70,10 +70,7 @@ describe("mergeLyrics", () => {
   });
 
   it("does not reuse one translation line twice", () => {
-    const merged = mergeLyrics(
-      "[00:10.00]a\n[00:10.10]b",
-      "[00:10.05]译文",
-    );
+    const merged = mergeLyrics("[00:10.00]a\n[00:10.10]b", "[00:10.05]译文");
 
     const withTranslation = merged.filter((line) => line.translation);
 

@@ -1,8 +1,8 @@
 # 浏览器直接引用
 
-浏览器直接引用是 NMPv3 的默认使用方式，适用于静态页面、博客主题、CMS 模板及无需前端构建流程的站点。
+浏览器直接引用是 NMPv3 的默认使用方式，适用于静态页面、博客主题、CMS 模板及无需前端构建流程的站点
 
-复制可运行示例时，使用本页的最小 HTML。公共 CDN 地址和固定版本写法参阅 [CDN 引用](../guide/cdn)。
+复制可运行示例时，使用本页的最小 HTML。公共 CDN 地址和固定版本写法参阅 [CDN 引用](../guide/cdn)
 
 ## 准备文件
 
@@ -20,7 +20,7 @@ nmpv3/dist/nmpv3.es.js
 nmpv3/dist/nmpv3.d.ts
 ```
 
-普通浏览器引用只需要复制 `nmpv3.min.js`。
+普通浏览器引用只需要复制 `nmpv3.min.js`
 
 ## 最小 HTML
 
@@ -40,12 +40,12 @@ nmpv3/dist/nmpv3.d.ts
 </html>
 ```
 
-脚本加载后会自动注册 `<nmp-player>`，自动扫描页面中的播放器元素，并注入基础样式。
+脚本加载后会自动注册 `<nmp-player>`，自动扫描页面中的播放器元素，并注入基础样式
 
 ## CDN HTML
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 
 <nmp-player
   playlist-id="14273792576"
@@ -73,7 +73,7 @@ nmpv3/dist/nmpv3.d.ts
 
 ## 文章内嵌播放器
 
-文章内嵌播放器适合正文、卡片、评论区或宽度较窄的区域。它会固定为静态 mini 布局，并关闭页面级悬浮、拖拽和播放列表面板。
+文章内嵌播放器适合正文、卡片、评论区或宽度较窄的区域。它会固定为静态 mini 布局，并关闭页面级悬浮、拖拽和播放列表面板
 
 ```html
 <nmp-player
@@ -86,7 +86,7 @@ nmpv3/dist/nmpv3.d.ts
 
 ## 页面悬浮播放器
 
-页面悬浮播放器适合站点全局音乐条。它可以使用 dock 布局、角落位置、最小化和空闲透明度。
+页面悬浮播放器适合站点全局音乐条。它可以使用 dock 布局、角落位置、最小化和空闲透明度
 
 ```html
 <nmp-player
@@ -145,7 +145,7 @@ window.NMPv3.setApiBaseUrl("/api/netease");
 ></div>
 ```
 
-升级后会创建 NMPv3 播放器实例，并保留基础配置。
+升级后会创建 NMPv3 播放器实例，并保留基础配置
 
 ## 短代码
 
@@ -156,4 +156,4 @@ NMPv3 支持新短代码和 v2 短代码：
 {nmpv2:song-id=1901371647, position=bottom-left, theme=dark}
 ```
 
-短代码没有指定 `position` 时，默认按文章内嵌播放器处理。指定浮动位置时，按页面播放器处理。
+短代码没有指定 `position` 时，默认按文章内嵌播放器处理。指定浮动位置时，按页面播放器处理

@@ -249,4 +249,30 @@ describe("色板派生（明暗双版）", () => {
     const accent = hexToOklch(derived.variables.accent)!;
     expect(hueDistance(accent.h, 200)).toBeLessThan(12);
   });
+
+  it("v3.0.3 流体水彩 RGB 与磨砂玻璃层级变量克制不刺眼", () => {
+    for (const preset of palettePresets) {
+      for (const scheme of ["light", "dark"] as const) {
+        const derived = derivePalette(preset, scheme);
+        expect(derived.variables["surface-glass"]).toMatch(/^rgba\(/);
+        expect(derived.variables["surface-elevated"]).toMatch(/^rgba\(/);
+        expect(derived.variables["surface-subtle"]).toMatch(/^rgba\(/);
+        expect(derived.variables["border-strong"]).toMatch(/^rgba\(/);
+        expect(derived.variables["border-highlight"]).toMatch(/^rgba\(/);
+
+        for (const stop of [
+          derived.fluidColors.c1,
+          derived.fluidColors.c2,
+          derived.fluidColors.c3,
+          derived.fluidColors.c4,
+        ]) {
+          const lch = rgbToOklch(stop);
+          expect(
+            lch.c,
+            `${preset.id}/${scheme} fluid stop chroma`,
+          ).toBeLessThan(0.13);
+        }
+      }
+    }
+  });
 });

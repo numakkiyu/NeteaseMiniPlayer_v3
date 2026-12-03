@@ -2,14 +2,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-/*
- * 版本号从 package.json 注入。
- * 之前 src/index.ts 里写死了 "3.0.1"，而 package.json 已经是 3.0.2，
- * 导致 window.NMPv3.version 向宿主与插件报告过期版本。
- * 注入之后只需改 package.json 一处。
- */
+// 由包版本生成浏览器运行时的版本号。
 const pkg = JSON.parse(
-  readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
+  readFileSync(
+    fileURLToPath(new URL("./package.json", import.meta.url)),
+    "utf8",
+  ),
 ) as { version?: string };
 
 export default defineConfig({

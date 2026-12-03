@@ -1,6 +1,6 @@
 # Svelte
 
-Svelte 对自定义元素无额外抽象，可直接在模板中书写 `<nmp-player>`。由于 NMPv3 依赖浏览器 API，建议在 `onMount` 中动态导入自动注册入口。
+Svelte 对自定义元素无额外抽象，可直接在模板中书写 `<nmp-player>`。由于 NMPv3 依赖浏览器 API，建议在 `onMount` 中动态导入自动注册入口
 
 ## 前置环境依赖检查
 
@@ -143,7 +143,7 @@ declare namespace svelteHTML {
 }
 ```
 
-Svelte 5 用户可参考项目类型声明方式调整命名空间。
+Svelte 5 用户可参考项目类型声明方式调整命名空间
 
 ### 组件卸载未暂停
 
@@ -197,7 +197,7 @@ export function syncPlayerState(player: HTMLElement) {
 
 ### 自定义样式隔离
 
-NMPv3 的样式由 JavaScript 注入页面 `<head>`，不会影响 Svelte 组件的作用域样式。Svelte 的 `<style>` 块无法直接覆盖 NMPv3 内部样式，如需深度定制需使用 NMPv3+ 的皮肤系统。
+NMPv3 的样式由 JavaScript 注入页面 `<head>`，不会影响 Svelte 组件的作用域样式。Svelte 的 `<style>` 块无法直接覆盖 NMPv3 内部样式，如需深度定制需使用 NMPv3+ 的皮肤系统
 
 ### 路由级暂停
 

@@ -212,7 +212,9 @@ export function getGlobalConfig(): NMPv3Config {
 declare const __NMPV3_VERSION__: string | undefined;
 
 const NMPV3_VERSION =
-  typeof __NMPV3_VERSION__ === "string" && __NMPV3_VERSION__ ? __NMPV3_VERSION__ : "0.0.0-dev";
+  typeof __NMPV3_VERSION__ === "string" && __NMPV3_VERSION__
+    ? __NMPV3_VERSION__
+    : "0.0.0-dev";
 
 export const NMPv3: NMPv3Global = {
   version: NMPV3_VERSION,
@@ -332,6 +334,14 @@ function applyAttributes(
 
   if (typeof config.idleOpacity === "number") {
     element.setAttribute("idle-opacity", String(config.idleOpacity));
+  }
+
+  if (typeof config.fluidEdge === "boolean") {
+    element.setAttribute("fluid-edge", String(config.fluidEdge));
+  }
+
+  if (typeof config.followLyrics === "boolean") {
+    element.setAttribute("follow-lyrics", String(config.followLyrics));
   }
 }
 

@@ -1,6 +1,6 @@
 # PHP / WordPress Basic
 
-PHP 场景下，NMPv3 通过服务器端渲染输出 HTML 标签，并在页面中注入浏览器脚本和全局配置。WordPress Basic 插件是该模式的具体实现。
+PHP 场景下，NMPv3 通过服务器端渲染输出 HTML 标签，并在页面中注入浏览器脚本和全局配置。WordPress Basic 插件是该模式的具体实现
 
 ## 前置环境依赖检查
 
@@ -171,7 +171,7 @@ function nmpv3_basic_shortcode($atts = array()): string
 
 ### 页面中多次注册播放器
 
-每个短代码会生成一个独立 `<nmp-player>` 实例，这是被支持的多实例场景。若需要全局暂停，可调用 `window.NMPv3.pauseAll()`。
+每个短代码会生成一个独立 `<nmp-player>` 实例，这是被支持的多实例场景。若需要全局暂停，可调用 `window.NMPv3.pauseAll()`
 
 ## 进阶扩展开发方案
 
@@ -187,7 +187,7 @@ add_filter('nmpv3_basic_default_api_base_url', function () {
 
 ### 高级主题自定义
 
-NMPv3 仅支持 `theme` 和 `layout` 配置。需要更深度 UI 自定义时，应迁移到 NMPv3+ 的皮肤系统或插件系统。
+NMPv3 仅支持 `theme` 和 `layout` 配置。需要更深度 UI 自定义时，应迁移到 NMPv3+ 的皮肤系统或插件系统
 
 ### 自定义字段集成
 
@@ -202,4 +202,4 @@ if (!empty($song_id)) {
 
 ### 多站点配置
 
-通过 `wp_enqueue_scripts` 钩子在所有前台页面加载脚本，短代码按需渲染播放器标签，避免未使用页面加载冗余脚本。
+通过 `wp_enqueue_scripts` 钩子在所有前台页面加载脚本，短代码按需渲染播放器标签，避免未使用页面加载冗余脚本

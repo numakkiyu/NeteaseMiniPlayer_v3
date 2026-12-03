@@ -1,6 +1,6 @@
 # Vue 3
 
-Vue 3 对自定义元素支持良好，可直接在单文件组件模板中使用 `<nmp-player>`，并通过 `compilerOptions.isCustomElement` 关闭编译器警告。
+Vue 3 对自定义元素支持良好，可直接在单文件组件模板中使用 `<nmp-player>`，并通过 `compilerOptions.isCustomElement` 关闭编译器警告
 
 ## 前置环境依赖检查
 
@@ -174,7 +174,7 @@ export function NMPv3Player() {
 
 ### SSR 报错 window is not defined
 
-NMPv3 未设计为服务端运行。使用 Vite SSR 或 Nuxt 时，应将导入限制在客户端生命周期中，具体参见 [Nuxt 集成](./nuxt)。
+NMPv3 未设计为服务端运行。使用 Vite SSR 或 Nuxt 时，应将导入限制在客户端生命周期中，具体参见 [Nuxt 集成](./nuxt)
 
 ## 进阶扩展开发方案
 
@@ -225,7 +225,7 @@ onUnmounted(() => {
 
 ### 自定义配置优先级
 
-页面级全局配置可通过 `window.NMPv3Config` 在 `index.html` 中设置，组件级通过属性覆盖，满足多环境部署需求。
+页面级全局配置可通过 `window.NMPv3Config` 在 `index.html` 中设置，组件级通过属性覆盖，满足多环境部署需求
 
 ### 与 Pinia 状态同步
 

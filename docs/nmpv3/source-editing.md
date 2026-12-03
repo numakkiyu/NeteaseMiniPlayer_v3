@@ -1,6 +1,6 @@
 # NMPv3 源码修改
 
-NMPv3 允许开发者直接改源码后重新构建。修改时要保留轻量版的核心承诺：一个 JS、零运行时依赖、只支持网易云音乐。
+NMPv3 允许开发者直接改源码后重新构建。修改时要保留轻量版的核心承诺：一个 JS、零运行时依赖、只支持网易云音乐
 
 ## 修改前准备
 
@@ -37,7 +37,7 @@ pnpm --filter netease-mini-player-v3 test
 
 ## 修改样式
 
-轻量版样式在 `nmpv3/src/styles/nmpv3.css.ts`。它会被构建进 JavaScript 并在运行时注入页面。
+轻量版样式在 `nmpv3/src/styles/nmpv3.css.ts`。它会被构建进 JavaScript 并在运行时注入页面
 
 修改步骤：
 
@@ -47,11 +47,11 @@ pnpm --filter netease-mini-player-v3 test
 4. 避免使用过于通用的类名
 5. 构建后确认 `dist/nmpv3.min.js` 仍包含样式
 
-不要把完整皮肤包加载器写进 NMPv3。需要皮肤包时使用 NMPv3+。
+不要把完整皮肤包加载器写进 NMPv3。需要皮肤包时使用 NMPv3+
 
 ## 修改 DOM 结构
 
-DOM 渲染在 `nmpv3/src/ui/render.ts`。修改结构时要保持控件的可访问性和移动端稳定性。
+DOM 渲染在 `nmpv3/src/ui/render.ts`。修改结构时要保持控件的可访问性和移动端稳定性
 
 建议流程：
 
@@ -82,7 +82,7 @@ export const defaultConfig = {
 4. `nmpv3/src/index.ts` 的属性应用逻辑
 5. 相关测试和公开文档
 
-新增配置不能变成插件、皮肤、SourceAdapter 或 HostBridge 的入口。
+新增配置不能变成插件、皮肤、SourceAdapter 或 HostBridge 的入口
 
 ## 修改 API 逻辑
 
@@ -95,7 +95,7 @@ export const defaultConfig = {
 /lyric
 ```
 
-需要支持本地 JSON、第三方平台或自定义 source 时，将需求放到 NMPv3+。
+需要支持本地 JSON、第三方平台或自定义 source 时，将需求放到 NMPv3+
 
 ## 修改短代码或旧 DOM 兼容
 

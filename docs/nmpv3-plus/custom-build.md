@@ -1,6 +1,6 @@
 # 自定义构建
 
-NMPv3+ 支持按需要选择扩展和皮肤，再生成部署包。这个流程适合生产站点、主题包、WordPress 高级插件和静态资源目录。
+NMPv3+ 支持按需要选择扩展和皮肤，再生成部署包。这个流程适合生产站点、主题包、WordPress 高级插件和静态资源目录
 
 ## 构建前准备
 
@@ -50,7 +50,7 @@ const plan = resolveNMPv3PlusBuildPlan({
 });
 ```
 
-构建计划会包含 runtime、browser bootstrap、扩展、皮肤、manifest 和 HTML 标签信息。
+构建计划会包含 runtime、browser bootstrap、扩展、皮肤、manifest 和 HTML 标签信息
 
 ## 部署目录
 
@@ -74,7 +74,7 @@ deploy/
          └─ skin.json
 ```
 
-如果扩展编译后有相对 import，保留目录结构能避免运行时找不到依赖。
+如果扩展编译后有相对 import，保留目录结构能避免运行时找不到依赖
 
 ## 页面引用
 
@@ -121,11 +121,11 @@ window.NeteaseMiniPlayerApiBaseUrl
 window.NMPv3.setApiBaseUrl(url)
 ```
 
-如果没有全局覆盖，Plus 会保留基础播放器已有的 API 配置。单个播放器上的 `api-base-url` 仍然优先。
+如果没有全局覆盖，Plus 会保留基础播放器已有的 API 配置。单个播放器上的 `api-base-url` 仍然优先
 
 ## 构建错误处理
 
-未知扩展或皮肤应该直接报错。不要生成假文件或空 manifest。
+未知扩展或皮肤应该直接报错。不要生成假文件或空 manifest
 
 常见检查：
 

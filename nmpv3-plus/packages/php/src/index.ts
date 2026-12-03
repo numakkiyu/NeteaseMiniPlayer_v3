@@ -11,6 +11,8 @@ export interface NMPv3PlusPhpPlayerConfig {
   apiBaseUrl?: string;
   hostSync?: boolean;
   pageLinking?: boolean;
+  fluidEdge?: boolean;
+  followLyrics?: boolean;
   layout?: "mini" | "compact" | "dock" | "card" | "cover";
 }
 
@@ -42,6 +44,8 @@ export function createNMPv3PlusPhpAttributes(
   setAttr(attrs, "api-base-url", config.apiBaseUrl);
   setAttr(attrs, "host-sync", boolAttr(config.hostSync));
   setAttr(attrs, "page-linking", boolAttr(config.pageLinking));
+  setAttr(attrs, "fluid-edge", boolAttr(config.fluidEdge));
+  setAttr(attrs, "follow-lyrics", boolAttr(config.followLyrics));
   setAttr(attrs, "layout", config.layout);
 
   return attrs;

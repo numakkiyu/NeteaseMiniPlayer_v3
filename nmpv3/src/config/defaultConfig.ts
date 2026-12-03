@@ -20,5 +20,7 @@ export const defaultConfig: NMPv3Config = {
   scale: 5,
   palette: "dawn",
   paletteFollowHost: true,
+  fluidEdge: true,
+  followLyrics: true,
   apiBaseUrl: DEFAULT_API_BASE_URL,
 };

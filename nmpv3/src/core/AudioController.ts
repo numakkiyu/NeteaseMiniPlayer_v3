@@ -86,7 +86,7 @@ export class AudioController {
 
   getState(): Pick<HTMLAudioElement, "currentTime" | "duration" | "volume"> {
     return {
-      currentTime: this.audio.currentTime,
+      currentTime: this.pendingSeek ?? this.audio.currentTime,
       duration: this.audio.duration,
       volume: this.audio.volume,
     };

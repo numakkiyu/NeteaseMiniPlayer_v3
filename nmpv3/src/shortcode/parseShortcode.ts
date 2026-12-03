@@ -90,7 +90,12 @@ export function parseShortcode(input: string): Partial<NMPv3Config> | null {
      * 或 JS 配置指定。短代码是纯正文文本，任何能写评论的人都能投递
      * {nmpv3:song=1,apiBaseUrl=https://attacker/}，把访客的请求导向别处。
      */
-    if (key === "apiBaseUrl" || key === "api-base-url" || key === "storageKey" || key === "storage-key") {
+    if (
+      key === "apiBaseUrl" ||
+      key === "api-base-url" ||
+      key === "storageKey" ||
+      key === "storage-key"
+    ) {
       return;
     }
 
@@ -150,6 +155,14 @@ function normalizeKey(key: string): string {
 
   if (key === "palette-follow-host" || key === "follow-host") {
     return "paletteFollowHost";
+  }
+
+  if (key === "fluid-edge" || key === "fluid") {
+    return "fluidEdge";
+  }
+
+  if (key === "follow-lyrics" || key === "follow-lyric") {
+    return "followLyrics";
   }
 
   return key;

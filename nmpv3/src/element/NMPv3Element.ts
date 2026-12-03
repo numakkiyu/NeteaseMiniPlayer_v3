@@ -37,6 +37,8 @@ export class NMPv3Element extends HTMLElementBase {
     "scale",
     "palette",
     "palette-follow-host",
+    "fluid-edge",
+    "follow-lyrics",
   ];
 
   private player: NMPv3Player | null = null;
@@ -79,6 +81,10 @@ export class NMPv3Element extends HTMLElementBase {
 
   updateConfig(config: Partial<NMPv3Config>): Promise<void> {
     return this.player?.updateConfig(config) ?? Promise.resolve();
+  }
+
+  getConfig(): NMPv3Config | null {
+    return this.player?.getConfig?.() ?? null;
   }
 
   getState(): NMPv3State | null {
@@ -160,4 +166,6 @@ const attributeConfigKeys: Record<string, Array<keyof NMPv3Config>> = {
   scale: ["scale"],
   palette: ["palette"],
   "palette-follow-host": ["paletteFollowHost"],
+  "fluid-edge": ["fluidEdge"],
+  "follow-lyrics": ["followLyrics"],
 };

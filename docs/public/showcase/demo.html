@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NMPv3 播放器演示</title>
+    <link rel="stylesheet" href="./demo.css" />
+    <script src="../demo/assets/nmpv3.min.js" defer></script>
+    <script src="./demo.js" defer></script>
+  </head>
+  <body>
+    <main aria-label="播放器演示">
+      <div id="showcase-player"></div>
+      <p id="showcase-error" role="status" hidden>
+        演示暂不可用，请刷新页面重试
+      </p>
+      <div class="demo-options" aria-label="演示选项" role="group" hidden>
+        <button type="button" data-theme="light" aria-pressed="true">
+          浅色
+        </button>
+        <button type="button" data-theme="dark" aria-pressed="false">
+          深色
+        </button>
+        <button type="button" id="showcase-lyrics" aria-pressed="true">
+          内置歌词
+        </button>
+      </div>
+    </main>
+  </body>
+</html>

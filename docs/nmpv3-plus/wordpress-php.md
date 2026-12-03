@@ -1,6 +1,6 @@
 # WordPress 与 PHP 高级集成
 
-NMPv3+ 负责高级 WordPress 和 PHP 集成。它和 NMPv3 WordPress Basic 的区别是，Plus 可以管理多文件资源、插件、皮肤、Gutenberg 区块、自定义音乐源和高级短代码。
+NMPv3+ 负责高级 WordPress 和 PHP 集成。它和 NMPv3 WordPress Basic 的区别是，Plus 可以管理多文件资源、插件、皮肤、Gutenberg 区块、自定义音乐源和高级短代码
 
 ## 能力边界
 
@@ -34,7 +34,7 @@ const plan = createNMPv3PlusWordPressEnqueuePlan({
 });
 ```
 
-这个计划用于决定 WordPress 前台应该按什么顺序加载资源。
+这个计划用于决定 WordPress 前台应该按什么顺序加载资源
 
 ## 构建 WordPress 插件包
 
@@ -74,7 +74,7 @@ const block = createNMPv3PlusBlockMetadata({
 });
 ```
 
-区块元数据应只引用构建包中真实存在的文件。
+区块元数据应只引用构建包中真实存在的文件
 
 ## PHP helper
 
@@ -104,7 +104,7 @@ Plus 高级短代码可以表达自定义来源和皮肤：
 [nmpv3plus source="local-json" playlist="/music/playlist.json" skin="glass"]
 ```
 
-基础网易云播放器仍建议使用 NMPv3 Basic 短代码。
+基础网易云播放器仍建议使用 NMPv3 Basic 短代码
 
 ## 部署检查
 

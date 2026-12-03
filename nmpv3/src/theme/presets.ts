@@ -5,23 +5,18 @@ export type { NMPv3PaletteId };
 
 /** 一种明暗下的种子参数 */
 export interface PaletteSeed {
-  /** OKLCH 色相（注意不是 sRGB 色相） */
+  /** OKLCH 色相角，单位为度 */
   hue: number;
-  /** 彩度上限，决定「艳」的程度 */
+  /** OKLCH 彩度上限 */
   chroma: number;
 }
 
-/**
- * 一套色板
- *
- * 每套内含明亮系与暗色系两个种子：最终明暗解析为 light 时用 light，
- * 为 dark 时用 dark——对外只有一个选择项，不再让用户纠结选深还是选浅。
- */
+/** 色板包含浅色和深色两组种子，按解析后的明暗模式选择 */
 export interface PalettePreset {
   id: NMPv3PaletteId;
   /** 展示名（中文） */
   label: string;
-  /** 一句话气质描述 */
+  /** 色板描述 */
   mood: string;
   /** 明亮系种子 */
   light: PaletteSeed;
@@ -32,14 +27,8 @@ export interface PalettePreset {
 }
 
 /**
- * 6 套预设色板
- *
- * 注意：hue 是 OKLCH 色相，不是 sRGB/HSL 色相。
- * 例：橙红 #ff6b35 的 sRGB 色相是 16°，OKLCH 色相是 39°。
- * 改色板时请从目标 hex 反算 OKLCH，不要凭 sRGB 直觉填。
- *
- * 每套内部 light / dark 的色相刻意保持接近（8-18° 内），
- * 这样明暗切换时只是明度与彩度变化，色调不会跳变。
+ * 预设色板的 hue 使用 OKLCH 色相角，例如 #ff6b35 对应约 39°
+ * 同一色板的浅色和深色种子使用相近的色相，以减少切换时的色调变化
  */
 export const palettePresets: PalettePreset[] = [
   {

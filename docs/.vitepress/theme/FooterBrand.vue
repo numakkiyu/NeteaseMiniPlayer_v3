@@ -3,7 +3,7 @@ import { withBase } from "vitepress";
 </script>
 
 <template>
-  <footer class="bhcn-footer" aria-label="BHCN STUDIO maintainer notice">
+  <footer class="bhcn-footer" aria-label="项目维护与许可证">
     <div class="bhcn-footer__inner">
       <img
         class="bhcn-footer__logo bhcn-footer__logo--light"

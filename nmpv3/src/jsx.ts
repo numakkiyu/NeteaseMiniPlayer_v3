@@ -2,8 +2,10 @@
 import type {
   NMPv3EmbedMode,
   NMPv3Layout,
+  NMPv3PaletteId,
   NMPv3PlayerElement,
   NMPv3Position,
+  NMPv3Scale,
   NMPv3Theme,
 } from "./types";
 
@@ -30,6 +32,8 @@ export interface NMPv3ElementAttributes {
   "api-base-url"?: string;
   autoplay?: BooleanAttribute;
   lyric?: BooleanAttribute;
+  "follow-lyrics"?: BooleanAttribute;
+  "fluid-edge"?: BooleanAttribute;
   playlist?: BooleanAttribute;
   "default-minimized"?: BooleanAttribute;
   "auto-pause-on-hidden"?: BooleanAttribute;
@@ -39,6 +43,9 @@ export interface NMPv3ElementAttributes {
   draggable?: BooleanAttribute;
   hotkeys?: BooleanAttribute;
   "idle-opacity"?: NumberAttribute;
+  scale?: NMPv3Scale | string;
+  palette?: NMPv3PaletteId | string;
+  "palette-follow-host"?: BooleanAttribute;
   [attribute: `data-${string}`]: string | undefined;
   [attribute: `aria-${string}`]: string | undefined;
 }

@@ -13,14 +13,6 @@ const zhNav = [
   { text: "NMPv3+", link: "/nmpv3-plus/" },
 ];
 
-const enNav = [
-  { text: "Home", link: "/en/" },
-  { text: "Choose a Version", link: "/en/guide/which-version" },
-  { text: "CDN", link: "/en/guide/cdn" },
-  { text: "NMPv3", link: "/en/nmpv3/" },
-  { text: "NMPv3+", link: "/en/nmpv3-plus/" },
-];
-
 const zhSidebar = [
   {
     text: "开始",
@@ -75,58 +67,11 @@ const zhSidebar = [
   },
 ];
 
-const enSidebar = [
-  {
-    text: "Start",
-    items: [
-      { text: "Home", link: "/en/" },
-      { text: "Choose a Version", link: "/en/guide/which-version" },
-      { text: "Quick Start", link: "/en/guide/getting-started" },
-      { text: "CDN Usage", link: "/en/guide/cdn" },
-      { text: "Custom Configuration", link: "/en/guide/custom-configuration" },
-      {
-        text: "Framework Integration",
-        link: "/en/guide/framework-integration",
-      },
-    ],
-  },
-  {
-    text: "NMPv3",
-    items: [
-      { text: "Positioning", link: "/en/nmpv3/" },
-      { text: "Browser Script", link: "/en/nmpv3/browser" },
-      { text: "Frameworks", link: "/en/nmpv3/frameworks" },
-      { text: "Basic Usage", link: "/en/nmpv3/usage" },
-      { text: "API and Config", link: "/en/nmpv3/api" },
-      { text: "Source Editing", link: "/en/nmpv3/source-editing" },
-      { text: "WordPress Basic", link: "/en/nmpv3/wordpress" },
-    ],
-  },
-  {
-    text: "NMPv3+",
-    items: [
-      { text: "Positioning", link: "/en/nmpv3-plus/" },
-      { text: "Quick Start", link: "/en/nmpv3-plus/getting-started" },
-      {
-        text: "Deep Customization",
-        link: "/en/nmpv3-plus/deep-customization",
-      },
-      { text: "Frameworks", link: "/en/nmpv3-plus/frameworks" },
-      { text: "Plugins and Skins", link: "/en/nmpv3-plus/plugins-skins" },
-      {
-        text: "Sources and Lyrics",
-        link: "/en/nmpv3-plus/sources-lyrics",
-      },
-      { text: "Custom Build", link: "/en/nmpv3-plus/custom-build" },
-      { text: "Source Editing", link: "/en/nmpv3-plus/source-editing" },
-      { text: "WordPress and PHP", link: "/en/nmpv3-plus/wordpress-php" },
-    ],
-  },
-];
-
 export default defineConfig({
   title: "NeteaseMiniPlayer v3",
-  description: "NeteaseMiniPlayer v3 and v3 Plus documentation",
+  description: "网易云音乐网页播放器与 NMPv3+ 扩展文档",
+  lang: "zh-CN",
+  srcExclude: ["en/**", "fixes/**"],
   base: siteBase,
   cleanUrls: true,
   lastUpdated: true,
@@ -147,7 +92,29 @@ export default defineConfig({
     ],
     search: {
       provider: "local",
+      options: {
+        translations: {
+          button: { buttonText: "搜索", buttonAriaLabel: "搜索文档" },
+          modal: {
+            displayDetails: "显示详细结果",
+            resetButtonTitle: "清空搜索",
+            backButtonTitle: "关闭搜索",
+            noResultsText: "没有找到相关内容",
+            footer: {
+              selectText: "选择",
+              navigateText: "切换",
+              closeText: "关闭",
+            },
+          },
+        },
+      },
     },
+    darkModeSwitchLabel: "外观",
+    lightModeSwitchTitle: "切换为浅色",
+    darkModeSwitchTitle: "切换为深色",
+    sidebarMenuLabel: "菜单",
+    returnToTopLabel: "返回顶部",
+    skipToContentLabel: "跳到正文",
     outline: {
       level: [2, 3],
       label: "本页目录",
@@ -161,44 +128,6 @@ export default defineConfig({
       formatOptions: {
         dateStyle: "medium",
         timeStyle: "short",
-      },
-    },
-  },
-  locales: {
-    root: {
-      label: "简体中文",
-      lang: "zh-CN",
-      title: "NeteaseMiniPlayer v3",
-      description: "NeteaseMiniPlayer v3 与 v3 Plus 文档",
-      themeConfig: {
-        nav: zhNav,
-        sidebar: zhSidebar,
-      },
-    },
-    en: {
-      label: "English",
-      lang: "en-US",
-      link: "/en/",
-      title: "NeteaseMiniPlayer v3",
-      description: "Documentation for NeteaseMiniPlayer v3 and v3 Plus",
-      themeConfig: {
-        nav: enNav,
-        sidebar: enSidebar,
-        outline: {
-          level: [2, 3],
-          label: "On this page",
-        },
-        docFooter: {
-          prev: "Previous",
-          next: "Next",
-        },
-        lastUpdated: {
-          text: "Last updated",
-          formatOptions: {
-            dateStyle: "medium",
-            timeStyle: "short",
-          },
-        },
       },
     },
   },

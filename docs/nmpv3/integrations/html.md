@@ -1,18 +1,18 @@
 # HTML 直接引用
 
-NMPv3 作为单文件浏览器脚本运行时，无需构建工具，可直接在静态 HTML 中通过 `<script>` 标签加载。
+NMPv3 作为单文件浏览器脚本运行时，无需构建工具，可直接在静态 HTML 中通过 `<script>` 标签加载
 
 ## 前置环境依赖检查
 
 - 现代浏览器（支持 ES modules 与 Custom Elements）
 - 可用的 NMPv3 构建产物：
   - 本地开发：`nmpv3/dist/nmpv3.min.js`
-  - CDN：`https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js`
+  - CDN：`https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js`
 - 一个可访问的网易云 API 代理，默认地址为 `https://api.hypcvgm.top/NeteaseMiniPlayer/nmp.php`
 
 ## NMPv3 包安装与配置流程
 
-浏览器场景无需安装 npm 包。将构建产物复制到项目静态目录，或通过 CDN 引用即可。页面加载脚本后，会自动注册 `<nmp-player>` 并扫描短代码与旧版 DOM。
+浏览器场景无需安装 npm 包。将构建产物复制到项目静态目录，或通过 CDN 引用即可。页面加载脚本后，会自动注册 `<nmp-player>` 并扫描短代码与旧版 DOM
 
 ### 本地构建产物引用
 
@@ -23,7 +23,7 @@ NMPv3 作为单文件浏览器脚本运行时，无需构建工具，可直接�
 ### CDN 引用
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 ```
 
 ### 全局 API 地址配置
@@ -34,10 +34,10 @@ NMPv3 作为单文件浏览器脚本运行时，无需构建工具，可直接�
 <script>
   window.NMPv3Config = { apiBaseUrl: "/api/netease" };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 ```
 
-配置优先级从高到低依次为：元素属性、`window.NMPv3Config.apiBaseUrl`、`window.NMPv3ApiBaseUrl`、内置默认地址。
+配置优先级从高到低依次为：元素属性、`window.NMPv3Config.apiBaseUrl`、`window.NMPv3ApiBaseUrl`、内置默认地址
 
 ## 核心功能接入代码示例
 
@@ -148,12 +148,12 @@ NMPv2 的 `.netease-mini-player` 容器会被自动升级：
 </script>
 ```
 
-支持的事件包括：`nmpv3:ready`、`nmpv3:play`、`nmpv3:pause`、`nmpv3:songchange`、`nmpv3:playlistchange`、`nmpv3:error`。
+支持的事件包括：`nmpv3:ready`、`nmpv3:play`、`nmpv3:pause`、`nmpv3:songchange`、`nmpv3:playlistchange`、`nmpv3:error`
 
 ### 多播放器共存
 
-`window.NMPv3.pauseAll()` 可暂停所有实例，避免多个播放器同时发声。
+`window.NMPv3.pauseAll()` 可暂停所有实例，避免多个播放器同时发声
 
 ### 静态站点生成器
 
-Hugo、Hexo、Jekyll 等生成器只需在模板中输出 `<nmp-player>` 标签和 `<script>` 引用即可，无需构建时集成。
+Hugo、Hexo、Jekyll 等生成器只需在模板中输出 `<nmp-player>` 标签和 `<script>` 引用即可，无需构建时集成
