@@ -8,10 +8,12 @@ const apiMocks = vi.hoisted(() => ({
   getSongUrl: vi.fn(),
   getLyrics: vi.fn(),
 }));
+const updatePlayerViewMock = vi.hoisted(() => vi.fn());
 const audioMocks = vi.hoisted(() => ({
   instances: [] as Array<{
     play: ReturnType<typeof vi.fn>;
     pause: ReturnType<typeof vi.fn>;
+    stateOverride?: { currentTime: number; duration: number; volume: number };
     emit(event: string): void;
   }>,
 }));
@@ -60,15 +62,20 @@ vi.mock("./AudioController", () => ({
       }
     }
 
+    stateOverride?: { currentTime: number; duration: number; volume: number };
+
     getState(): { currentTime: number; duration: number; volume: number } {
-      return { currentTime: 0, duration: 180, volume: 0.8 };
+      return (
+        this.stateOverride ?? { currentTime: 0, duration: 180, volume: 0.8 }
+      );
     }
   },
 }));
 
-vi.mock("../ui/render", () => ({
+vi.mock("../ui/render", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/render")>()),
   renderPlayerShell: () => createRenderedElements(),
-  updatePlayerView: vi.fn(),
+  updatePlayerView: updatePlayerViewMock,
   // 与真实实现一致：auto = 5 档（1.0 倍），其余档位 0.6 + (n-1)*0.1
   resolveScaleFactor: (scale: number | "auto") =>
     scale === "auto" ? 1 : 0.6 + (scale - 1) * 0.1,
@@ -224,6 +231,132 @@ describe("NMPv3PlayerInstance async source handling", () => {
     globalAudioManager.remove(first);
     globalAudioManager.remove(second);
   });
+
+  it("exposes defensive getConfig snapshot and emits nmpv3:configchange for fluidEdge and followLyrics", async () => {
+    const player = createPlayer({
+      position: "bottom-right",
+      fluidEdge: true,
+      followLyrics: true,
+    });
+    const configEvents: unknown[] = [];
+    (player as unknown as { target: EventTarget }).target.addEventListener(
+      "nmpv3:configchange",
+      (event) => configEvents.push((event as CustomEvent).detail),
+    );
+
+    const initial = player.getConfig();
+    expect(initial).toMatchObject({
+      fluidEdge: true,
+      followLyrics: true,
+    });
+
+    await player.updateConfig({ fluidEdge: false, followLyrics: false });
+
+    expect(player.getConfig()).toMatchObject({
+      fluidEdge: false,
+      followLyrics: false,
+    });
+    expect(configEvents.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("loads lyrics for the floating capsule with the inline lyrics disabled", async () => {
+    apiMocks.getLyrics.mockResolvedValue({ lrc: { lyric: "[00:00]第一句" } });
+    const player = createPlayer({
+      position: "bottom-right",
+      showLyrics: false,
+      followLyrics: true,
+    });
+
+    await player.loadPlaylistData({
+      songs: [{ id: "A", name: "Song A", url: "/a.mp3" }],
+    });
+    expect(player.getState().lyricStatus).toBe("ready");
+    expect(updatePlayerViewMock.mock.lastCall?.[2]).toMatchObject({
+      showLyrics: false,
+      followLyrics: true,
+      lyric: { text: "第一句" },
+    });
+
+    await player.updateConfig({ followLyrics: false });
+    expect(player.getState().lyricStatus).toBe("hidden");
+
+    await player.updateConfig({ showLyrics: true });
+    expect(player.getState().lyricStatus).toBe("ready");
+    expect(player.getConfig().followLyrics).toBe(false);
+
+    await player.updateConfig({ followLyrics: true });
+    await player.updateConfig({ showLyrics: false });
+    expect(player.getState().lyricStatus).toBe("ready");
+    expect(apiMocks.getLyrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores the previous track's progress while resolving the next audio source", async () => {
+    const nextUrl = deferred<string>();
+    apiMocks.getSongUrl.mockReturnValueOnce(nextUrl.promise);
+    const player = createPlayer();
+    const audio = audioMocks.instances[0]!;
+    await player.loadPlaylistData({
+      songs: [
+        { id: "A", name: "Song A", url: "/a.mp3", duration: 60_000 },
+        { id: "B", name: "Song B", duration: 30_000 },
+      ],
+    });
+
+    const switching = player.next();
+    audio.stateOverride = { currentTime: 12, duration: 60, volume: 0.8 };
+    audio.emit("loadedmetadata");
+    audio.emit("timeupdate");
+    nextUrl.resolve("/b.mp3");
+    await switching;
+
+    expect(player.getCurrentSong()?.id).toBe("B");
+    expect(player.getState()).toMatchObject({ currentTime: 0, duration: 30 });
+  });
+
+  it("ignores pre-metadata NaN duration timeupdate so song duration and seekTo stay intact", async () => {
+    apiMocks.getLyrics.mockResolvedValue({ lrc: { lyric: "" } });
+    const player = createPlayer();
+    const audio = audioMocks.instances.at(-1)!;
+
+    await player.loadPlaylistData(
+      {
+        id: "pre-meta",
+        songs: [
+          {
+            id: "1",
+            name: "Pre Metadata Track",
+            artists: "Artist",
+            url: "https://cdn.example.com/1.mp3",
+            duration: 45_000,
+          },
+        ],
+      },
+      { autoplay: false },
+    );
+
+    audio.stateOverride = { currentTime: 0, duration: Number.NaN, volume: 0.8 };
+    audio.emit("timeupdate");
+
+    player.setLyrics([
+      { time: 0.5, text: "First line" },
+      { time: 4.0, text: "Second line" },
+    ]);
+    player.seekTo(4.8);
+
+    const state = player.getState();
+    expect(state.duration).toBe(45);
+    expect(state.currentTime).toBeCloseTo(4.8, 2);
+    expect(updatePlayerViewMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        currentTime: 4.8,
+        duration: 45,
+        lyric: expect.objectContaining({ text: "Second line" }),
+        lyricIndex: 1,
+      }),
+    );
+  });
 });
 
 function createPlayer(
@@ -264,11 +397,12 @@ function createRenderedElements(): NMPv3RenderedElements {
     nextButton: createElementStub(),
     progressTrack: createElementStub(),
     progressBar: createElementStub(),
+    seekPreview: createElementStub(),
     currentTime: createElementStub(),
     totalTime: createElementStub(),
     volumeTrack: createElementStub(),
     volumeBar: createElementStub(),
-    lyricsButton: createElementStub(),
+    followLyricsButton: createElementStub(),
     modeButton: createElementStub(),
     playlistButton: createElementStub(),
     minimizeButton: createElementStub(),

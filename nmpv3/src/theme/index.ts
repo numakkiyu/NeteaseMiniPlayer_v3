@@ -27,7 +27,9 @@ export {
 export {
   derivePalette,
   type DerivedPalette,
+  type FluidPaletteColors,
   type PaletteVariables,
+  type RgbTriplet,
 } from "./derive";
 
 export {

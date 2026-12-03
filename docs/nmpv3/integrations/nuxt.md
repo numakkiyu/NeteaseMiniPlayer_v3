@@ -1,6 +1,6 @@
 # Nuxt
 
-Nuxt 在 SSR 模式下构建时无法访问浏览器 API。NMPv3 的注册与脚本加载必须限制在客户端，通常通过 Nuxt 客户端插件实现。
+Nuxt 在 SSR 模式下构建时无法访问浏览器 API。NMPv3 的注册与脚本加载必须限制在客户端，通常通过 Nuxt 客户端插件实现
 
 ## 前置环境依赖检查
 
@@ -22,7 +22,7 @@ import "netease-mini-player-v3/auto";
 export default defineNuxtPlugin(() => {});
 ```
 
-文件后缀 `.client.ts` 确保 Nuxt 仅在浏览器端加载该插件。
+文件后缀 `.client.ts` 确保 Nuxt 仅在浏览器端加载该插件
 
 ### 全局 API 地址配置
 
@@ -114,11 +114,11 @@ onMounted(() => {
 
 ### 构建产物过大
 
-NMPv3 为零依赖包，但播放器本身包含 UI 与音频逻辑。Nuxt 会自动按路由分割，该插件仅在需要 `<nmp-player>` 的页面加载。
+NMPv3 为零依赖包，但播放器本身包含 UI 与音频逻辑。Nuxt 会自动按路由分割，该插件仅在需要 `<nmp-player>` 的页面加载
 
 ### 事件监听时机
 
-客户端插件在应用挂载后执行，页面组件中的 `onMounted` 钩子已可安全访问 `window.NMPv3`。
+客户端插件在应用挂载后执行，页面组件中的 `onMounted` 钩子已可安全访问 `window.NMPv3`
 
 ## 进阶扩展开发方案
 
@@ -157,7 +157,7 @@ export default defineEventHandler(async (event) => {
 });
 ```
 
-然后设置 `api-base-url="/api/netease"`。
+然后设置 `api-base-url="/api/netease"`
 
 ### 路由守卫暂停
 
@@ -171,4 +171,4 @@ onBeforeUnmount(() => {
 
 ### 与 Nuxt UI 集成
 
-NMPv3 的主题与布局独立运行，不需要 Nuxt UI 的 CSS 变量。可通过 `theme="auto"` 让播放器跟随系统主题，与 Nuxt Color Mode 保持一致。
+NMPv3 的主题与布局独立运行，不需要 Nuxt UI 的 CSS 变量。可通过 `theme="auto"` 让播放器跟随系统主题，与 Nuxt Color Mode 保持一致

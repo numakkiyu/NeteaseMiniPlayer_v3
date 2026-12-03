@@ -1,9 +1,15 @@
 import { NeteaseApiClient } from "../api/NeteaseApiClient";
-import { normalizeConfig } from "../config/normalizeConfig";
-import { normalizeLyrics } from "../lyric/normalizeLyrics";
-import { syncLyric as findActiveLyric } from "../lyric/syncLyric";
 import {
+  normalizeConfig,
+  supportsFollowLyrics,
+} from "../config/normalizeConfig";
+import { FluidEdgeController } from "../fluid/FluidEdgeController";
+import { normalizeLyrics } from "../lyric/normalizeLyrics";
+import { syncLyricDetail } from "../lyric/syncLyric";
+import {
+  formatTime,
   renderPlayerShell,
+  renderProgressPosition,
   resolveScaleFactor,
   updatePlayerView,
   type NMPv3RenderedElements,
@@ -37,7 +43,6 @@ import type {
 interface StoredState {
   volume?: number;
   playMode?: NMPv3PlayMode;
-  showLyrics?: boolean;
   minimized?: boolean;
   position?: StoredPosition;
   /** 上次播放到的曲目 id，用于刷新/换页后续播同一首 */
@@ -77,14 +82,52 @@ interface DragState {
 
 const PROGRESS_PERSIST_INTERVAL_MS = 3000;
 /** 最小化后的唱片尺寸，与 CSS .nmpv3-is-minimized 保持一致 */
-const MINIMIZED_SIZE = 80;
+const MINIMIZED_SIZE = 76;
 /** 展开态尺寸，与 CSS 中 width / min-height 保持一致 */
 const EXPANDED_WIDTH = 420;
 const EXPANDED_HEIGHT = 132;
 /** 尺寸过渡保护窗口：这段时间内禁止视口夹取回写，避免打断贴边动画 */
-const RESIZE_GUARD_MS = 340;
+const RESIZE_GUARD_MS = 380;
 /** 视口/档位变化后等待尺寸过渡结束再贴边的延迟 */
 const SIDE_SNAP_DELAY_MS = 320;
+/** 卡片 ↔ 唱片形变默认时长（毫秒） */
+const MORPH_COLLAPSE_MS = 340;
+const MORPH_EXPAND_MS = 360;
+
+interface ActiveMorphMeta {
+  expandedW: number;
+  expandedH: number;
+  expandedCoverX: number;
+  expandedCoverY: number;
+  expandedCoverSize: number;
+  bodyPadLeft: number;
+  wasUserPositioned: boolean;
+}
+
+/** 用牛顿迭代求 cubic-bezier(0.22, 1, 0.36, 1) 的纵坐标 */
+function easeMorphOut(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  if (x === 0 || x === 1) return x;
+  const x1 = 0.22;
+  const x2 = 0.36;
+  let u = x;
+  for (let i = 0; i < 6; i += 1) {
+    const inv = 1 - u;
+    const bx = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u;
+    const dx =
+      3 * inv * inv * x1 + 6 * inv * u * (x2 - x1) + 3 * u * u * (1 - x2);
+    if (Math.abs(dx) < 1e-5) break;
+    u = Math.min(1, Math.max(0, u - (bx - x) / dx));
+  }
+  const inv = 1 - u;
+  // y1 = 1, y2 = 1 => By(u) = 3(1-u)^2 u + 3(1-u)u^2 + u^3 = 1 - (1-u)^3
+  return 1 - inv * inv * inv;
+}
+
+function smoothstep01(value: number): number {
+  const c = Math.min(1, Math.max(0, value));
+  return c * c * (3 - 2 * c);
+}
 
 /**
  * NMPv3 播放器核心实例
@@ -103,11 +146,17 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   private currentSong: NMPv3Song | null = null;
   private currentIndex = 0;
   private currentLyric: NMPv3LyricLine | null = null;
+  private currentLyricIndex = -1;
+  private currentLyricProgress = 0;
+  private lyricTickFrame: number | null = null;
+  private readonly fluid: FluidEdgeController;
   private isPlaying = false;
   private isPlaylistOpen = false;
   private isMinimized = false;
-  /** 形变（卡片 ↔ 唱片）标记的清除定时器 */
-  private morphTimer: number | null = null;
+  /** 形变（卡片 ↔ 唱片）动画帧 ID 与状态隔离 */
+  private morphFrameId: number | null = null;
+  private morphVisualMinimized: boolean | null = null;
+  private activeMorphMeta: ActiveMorphMeta | null = null;
   private wasPlayingBeforeHidden = false;
   private currentTime = 0;
   private duration = 0;
@@ -124,8 +173,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   /** 空闲时段进度写入的句柄（requestIdleCallback 或 setTimeout 兜底） */
   private progressWriteHandle: { id: number; cancel: () => void } | null = null;
 
-  /** 是否正在拖动进度条（拖动期间不被 timeupdate 回拉） */
-  private scrubbing = false;
+  private seekPreviewRatio: number | null = null;
+  private cancelProgressScrub?: () => void;
   /** 尺寸过渡保护定时器 */
   private resizeGuardTimer: number | null = null;
   /** 视口或档位变化后的贴边防抖定时器 */
@@ -141,6 +190,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   /** 本次按下时命中的元素，用于在 pointerup 判定"点击"落点 */
   private pressTarget: HTMLElement | null = null;
   private loadGeneration = 0;
+  private pendingAudioSourceGeneration: number | null = null;
   private lyricGeneration = 0;
   private lastProgressPersistedAt = 0;
   private destroyed = false;
@@ -181,17 +231,26 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.config = normalizeConfig({
       ...initialConfig,
       volume: this.restoredState.volume ?? initialConfig.volume,
-      showLyrics: this.restoredState.showLyrics ?? initialConfig.showLyrics,
     });
-    this.playMode = this.restoredState.playMode ?? "list";
+    // 存储里的 playMode 可能被写坏，必须做枚举校验，否则会拼出非法 class
+    this.playMode = normalizePlayMode(this.restoredState.playMode);
     this.lastVolumeBeforeMute = this.config.volume || 0.8;
     this.api = new NeteaseApiClient(this.config.apiBaseUrl);
     // 先渲染 UI 骨架，触发 ready 事件后再异步加载歌曲数据
     this.elements = renderPlayerShell(this.target, this.config);
+    this.fluid = new FluidEdgeController(this.elements, this.config, {
+      onPositionPersist: () => this.persistSettings(),
+      onCoverActivate: () => this.activateCover(),
+      onExpandMinimized: () => this.expandFromMinimized(),
+      onLyricSeek: (time) => this.seekTo(time),
+      isPlaylistOpen: () => this.isPlaylistOpen,
+      isMinimized: () => this.isMinimized,
+    });
     this.audio.setVolume(this.config.volume);
     this.bindEvents();
     this.bindAudioEvents();
     this.setupHotkeys();
+    this.setupPlaylistDismiss();
     this.setupDragAndDrop();
     this.applyRestoredPosition();
     this.applyResolvedTheme();
@@ -227,6 +286,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       }
 
       this.isPlaying = false;
+      this.stopLyricTicker();
+      this.fluid.syncPlayback(false, this.currentTime);
       this.updateView();
       logger.warn("Playback was blocked or failed to start", error);
       emit(this.target, "nmpv3:error", {
@@ -242,6 +303,10 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     }
 
     this.isPlaying = Boolean(this.currentSong?.url);
+    this.fluid.syncPlayback(this.isPlaying, this.currentTime);
+    if (this.isPlaying) {
+      this.startLyricTicker();
+    }
     this.updateView();
     mediaSessionManager.activate(this);
     emit(this.target, "nmpv3:play", { player: this, song: this.currentSong });
@@ -250,6 +315,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   pause(): void {
     this.audio.pause();
     this.isPlaying = false;
+    this.stopLyricTicker();
+    this.fluid.syncPlayback(false, this.currentTime);
     this.persistProgress(true);
     this.updateView();
     mediaSessionManager.update(this);
@@ -267,6 +334,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
     this.audio.pause();
     this.isPlaying = false;
+    this.stopLyricTicker();
+    this.fluid.syncPlayback(false, this.currentTime);
     this.persistProgress(true);
     this.updateView();
     mediaSessionManager.update(this);
@@ -333,6 +402,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.persistProgress(true);
     this.audio.pause();
     this.isPlaying = false;
+    this.stopLyricTicker();
+    this.fluid.syncPlayback(false, this.currentTime);
     await this.loadSongForGeneration(songId, generation, false);
   }
 
@@ -341,6 +412,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.persistProgress(true);
     this.audio.pause();
     this.isPlaying = false;
+    this.stopLyricTicker();
+    this.fluid.syncPlayback(false, this.currentTime);
     await this.loadPlaylistForGeneration(playlistId, generation, false);
   }
 
@@ -352,6 +425,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.persistProgress(true);
     this.audio.pause();
     this.isPlaying = false;
+    this.stopLyricTicker();
+    this.fluid.syncPlayback(false, this.currentTime);
     this.playlist = playlist.songs.map((song) => ({ ...song }));
     this.currentIndex = clampIndex(options.startIndex ?? 0, this.playlist);
     const song = await this.loadCurrentSong(
@@ -373,23 +448,34 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   setLyrics(lyrics: readonly NMPv3LyricLine[]): void {
     this.lyricGeneration += 1;
     this.lyrics = lyrics.map((line) => ({ ...line }));
-    this.lyricStatus = this.config.showLyrics
+    const lyricsEnabled = hasEnabledLyrics(this.config);
+    this.lyricStatus = lyricsEnabled
       ? this.lyrics.length > 0
         ? "ready"
         : "empty"
       : "hidden";
     this.syncLyric();
+    if (this.isPlaying && lyricsEnabled && this.lyrics.length > 0) {
+      this.startLyricTicker();
+    } else {
+      this.stopLyricTicker();
+    }
     this.updateView();
   }
 
   seekTo(time: number): void {
-    if (!Number.isFinite(time) || this.duration <= 0) {
+    if (
+      !Number.isFinite(time) ||
+      !Number.isFinite(this.duration) ||
+      this.duration <= 0
+    ) {
       return;
     }
 
     const nextTime = Math.max(0, Math.min(this.duration, time));
     this.audio.seek(nextTime);
     this.currentTime = nextTime;
+    this.fluid.syncPlayback(this.isPlaying, this.currentTime);
     this.persistProgress(true);
     this.syncLyric();
     this.updateView();
@@ -416,7 +502,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       apiChanged ||
       previous.songId !== next.songId ||
       previous.playlistId !== next.playlistId;
-    const lyricsChanged = previous.showLyrics !== next.showLyrics;
+    const lyricsEnabled = hasEnabledLyrics(next);
+    const lyricsChanged = hasEnabledLyrics(previous) !== lyricsEnabled;
     const scaleChanged = previous.scale !== next.scale;
     const themeChanged = previous.theme !== next.theme;
     const paletteChanged =
@@ -425,9 +512,9 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     const storageChanged =
       previous.storageKey !== next.storageKey ||
       previous.remember !== next.remember;
+    const positionChanged = previous.position !== next.position;
     const floatingBoundaryChanged =
-      previous.position !== next.position ||
-      previous.embedMode !== next.embedMode;
+      positionChanged || previous.embedMode !== next.embedMode;
     const minimizedChanged =
       previous.defaultMinimized !== next.defaultMinimized &&
       next.position !== "static" &&
@@ -468,15 +555,13 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       ) {
         this.isMinimized = false;
         this.resetFloatingPosition();
+      } else if (positionChanged) {
+        this.resetFloatingPosition();
       }
     }
 
     if (minimizedChanged) {
-      this.isMinimized = this.config.defaultMinimized;
-      if (!this.isMinimized) {
-        this.clearIdleStateClasses();
-      }
-      this.reposeForSizeChange(this.isMinimized);
+      this.setMinimizedState(this.config.defaultMinimized, true);
     }
 
     if (!this.config.showPlaylist) {
@@ -509,21 +594,40 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         this.duration = 0;
         this.lyrics = [];
         this.currentLyric = null;
-        this.lyricStatus = this.config.showLyrics ? "empty" : "hidden";
+        this.currentLyricIndex = -1;
+        this.currentLyricProgress = 0;
+        this.stopLyricTicker();
+        this.fluid.syncLyric(null);
+        this.lyricStatus = lyricsEnabled ? "empty" : "hidden";
         this.setStatus("ready");
       }
     } else if (lyricsChanged) {
-      if (!this.config.showLyrics) {
+      if (!lyricsEnabled) {
         this.lyricGeneration += 1;
         this.lyrics = [];
         this.currentLyric = null;
+        this.currentLyricIndex = -1;
+        this.currentLyricProgress = 0;
+        this.stopLyricTicker();
+        this.fluid.syncLyric(null);
         this.lyricStatus = "hidden";
       } else if (this.currentSong) {
-        await this.loadLyrics(this.currentSong.id, this.loadGeneration);
+        const loadingLyrics = this.loadLyrics(
+          this.currentSong.id,
+          this.loadGeneration,
+        );
+        this.updateView();
+        await loadingLyrics;
         this.syncLyric();
+        if (this.isPlaying && this.lyrics.length > 0) {
+          this.startLyricTicker();
+        }
+      } else {
+        this.lyricStatus = "empty";
       }
     }
 
+    this.fluid.syncConfig(this.config);
     this.persistSettings();
     this.updateView();
     this.startIdleTimer();
@@ -535,12 +639,17 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
     // 档位 / 布局 / 内嵌模式变化都会改变设计宽，需要重新适配
     this.applyScaleFit();
+    this.fluid.notifyLayoutChange();
     this.scheduleScaleFit();
 
-    if (scaleChanged) {
+    if (scaleChanged && !this.fluid.isActive()) {
       // 尺寸变了要重新贴回原来那一侧，否则缩小后会浮在中间
       this.scheduleSnapToSide();
     }
+  }
+
+  getConfig(): NMPv3Config {
+    return { ...this.config };
   }
 
   getState(): NMPv3State {
@@ -576,17 +685,16 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.cancelProgressWrite();
     this.clearResizeGuard();
     this.clearSideSnapTimer();
+    this.stopLyricTicker();
 
     if (this.scaleFitFrame !== null) {
       getWindow()?.cancelAnimationFrame(this.scaleFitFrame);
       this.scaleFitFrame = null;
     }
 
-    if (this.morphTimer !== null) {
-      getWindow()?.clearTimeout(this.morphTimer);
-      this.morphTimer = null;
-    }
+    this.cancelActiveMorph(true);
 
+    this.fluid.destroy();
     this.cleanup.forEach((dispose) => dispose());
     this.cleanup.length = 0;
     mediaSessionManager.release(this);
@@ -699,38 +807,380 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
       if (!this.destroyed) {
         this.applyScaleFit();
+        this.fluid.notifyLayoutChange();
       }
     });
   }
 
-  /**
-   * 标记「正在卡片 ↔ 唱片形变」
-   *
-   * 形变期间给根节点打上 data-morphing，
-   * 由 CSS 收紧重排范围、并让内部内容先淡出，
-   * 避免逐帧压缩内部元素造成的抖动。
-   * 时长跟随慢动作倍率，动画结束后自动清除。
-   */
-  private enterMorphState(): void {
-    const root = this.elements.root;
+  /** 清理形变期间的临时内联样式与帧循环 */
+  private cancelActiveMorph(releaseFluid = false): void {
     const browserWindow = getWindow();
-
-    root.dataset.morphing = "true";
-
-    if (this.morphTimer !== null) {
-      browserWindow?.clearTimeout(this.morphTimer);
-      this.morphTimer = null;
+    if (this.morphFrameId !== null) {
+      browserWindow?.cancelAnimationFrame(this.morphFrameId);
+      this.morphFrameId = null;
     }
+
+    const root = this.elements.root;
+    const inner = this.elements.inner;
+    const main = inner?.querySelector<HTMLElement>(`.${c.main}`) ?? null;
+    const coverWrap = this.elements.coverWrap;
+
+    delete root.dataset.morphing;
+    root.style.width = "";
+    root.style.height = "";
+    root.style.minWidth = "";
+    root.style.minHeight = "";
+    root.style.borderRadius = "";
+    root.style.overflow = "";
+    root.style.removeProperty?.("--nmpv3-morph-p");
+    root.style.removeProperty?.("--nmpv3-morph-content-opacity");
+    root.style.removeProperty?.("--nmpv3-morph-content-shift");
+
+    if (inner) {
+      inner.style.width = "";
+      inner.style.height = "";
+    }
+    if (main) {
+      main.style.paddingLeft = "";
+    }
+    if (coverWrap) {
+      coverWrap.style.left = "";
+      coverWrap.style.top = "";
+      coverWrap.style.width = "";
+      coverWrap.style.height = "";
+      coverWrap.style.minWidth = "";
+      coverWrap.style.flexBasis = "";
+    }
+
+    this.morphVisualMinimized = null;
+    this.activeMorphMeta = null;
+
+    if (releaseFluid) {
+      this.fluid.setMorphing(false);
+    }
+  }
+
+  /**
+   * 在卡片与唱片之间切换
+   * 动画期间固定内层宽度，对外层尺寸、位置和圆角逐帧插值
+   * 封面独立定位以继续旋转。动画结束后，将最终尺寸和位置交给贴边控制器
+   */
+  private setMinimizedState(toMinimized: boolean, animate = true): void {
+    if (
+      toMinimized &&
+      (this.config.position === "static" || this.config.embedMode === "article")
+    ) {
+      return;
+    }
+
+    if (toMinimized === this.isMinimized && this.morphFrameId === null) {
+      return;
+    }
+
+    if (toMinimized) {
+      this.isPlaylistOpen = false;
+    }
+
+    this.clearIdleStateClasses();
+    this.clearIdleTimer();
+
+    const browserWindow = getWindow();
+    const root = this.elements.root;
+    const inner = this.elements.inner;
+    const coverWrap = this.elements.coverWrap;
+    const main = inner?.querySelector<HTMLElement>(`.${c.main}`) ?? null;
+    const body = inner?.querySelector<HTMLElement>(`.${c.body}`) ?? null;
+
+    const prefersReducedMotion = Boolean(
+      browserWindow?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
+    );
+    const hasLiveLayout =
+      animate &&
+      !prefersReducedMotion &&
+      Boolean(browserWindow) &&
+      typeof browserWindow?.requestAnimationFrame === "function" &&
+      typeof root.getBoundingClientRect === "function" &&
+      Boolean(inner && coverWrap && main && body);
+
+    if (!hasLiveLayout) {
+      this.cancelActiveMorph(true);
+      this.isMinimized = toMinimized;
+      this.persistSettings();
+      this.updateView();
+      this.reposeForSizeChange(this.isMinimized);
+      this.startIdleTimer();
+      return;
+    }
+
+    const win = browserWindow!;
+    const prevMeta = this.activeMorphMeta;
+    const wasInFlight = this.morphFrameId !== null;
+
+    // 在修改样式前读取当前坐标，反向动画从这里接续
+    const startRect = root.getBoundingClientRect();
+    const startCoverRect = coverWrap!.getBoundingClientRect();
+
+    if (startRect.width < 16 || startRect.height < 16) {
+      this.cancelActiveMorph(true);
+      this.isMinimized = toMinimized;
+      this.persistSettings();
+      this.updateView();
+      this.reposeForSizeChange(this.isMinimized);
+      this.startIdleTimer();
+      return;
+    }
+
+    const startComputedRadius = Number.parseFloat(
+      getComputedStyle(root).borderRadius,
+    );
+    const startRadius = Number.isFinite(startComputedRadius)
+      ? Math.min(
+          startComputedRadius,
+          Math.min(startRect.width, startRect.height) * 0.5,
+        )
+      : toMinimized
+        ? 20 * this.scaleFactor
+        : startRect.width * 0.5;
+
+    const startCoverX = startCoverRect.left - startRect.left;
+    const startCoverY = startCoverRect.top - startRect.top;
+    const startCoverSize = startCoverRect.width || startRect.width;
+
+    const wasUserPositioned =
+      prevMeta?.wasUserPositioned ??
+      (root.classList.contains(sc.userPositioned) ||
+        this.fluid.hasCustomPosition());
+
+    // 停止上一段动画，并暂停贴边控制器对布局的写入
+    if (this.morphFrameId !== null) {
+      win.cancelAnimationFrame(this.morphFrameId);
+      this.morphFrameId = null;
+    }
+    this.fluid.setMorphing(true);
+
+    const W = win.innerWidth || 1280;
+    const H = win.innerHeight || 720;
+    const safePad = W <= 520 ? 8 : 14;
+    const cornerMargin = W <= 520 ? 8 : W <= 1024 ? 14 : 20;
+    const discSize = Math.max(
+      44,
+      Math.round(MINIMIZED_SIZE * this.scaleFactor),
+    );
+    const expandedRadius = 20 * this.scaleFactor;
+    const minimizedRadius = discSize * 0.5;
+    const isCornerRight = this.config.position.endsWith("right");
+    const isCornerBottom = this.config.position.startsWith("bottom");
+
+    let expandedW = prevMeta?.expandedW ?? startRect.width;
+    let expandedH = prevMeta?.expandedH ?? startRect.height;
+    let expandedCoverX = prevMeta?.expandedCoverX ?? startCoverX;
+    let expandedCoverY = prevMeta?.expandedCoverY ?? startCoverY;
+    let expandedCoverSize = prevMeta?.expandedCoverSize ?? startCoverSize;
+    let bodyPadLeft = prevMeta?.bodyPadLeft ?? 0;
+
+    if (toMinimized) {
+      // 记录正文的左侧偏移，封面改用绝对定位时文字仍在原位
+      if (!wasInFlight) {
+        const bodyRect = body!.getBoundingClientRect();
+        const mainRect = main!.getBoundingClientRect();
+        bodyPadLeft = Math.max(0, bodyRect.left - mainRect.left);
+      }
+      this.isMinimized = true;
+      this.morphVisualMinimized = false;
+      this.persistSettings();
+      this.updateView();
+    } else {
+      // 禁用 CSS 过渡，在同一帧内测量展开后的尺寸和封面位置
+      root.style.transition = "none";
+      coverWrap!.style.transition = "none";
+      this.cancelActiveMorph(false);
+      this.isMinimized = false;
+      this.morphVisualMinimized = false;
+      this.persistSettings();
+      this.updateView();
+      void root.offsetWidth;
+
+      const naturalRootRect = root.getBoundingClientRect();
+      const naturalCoverRect = coverWrap!.getBoundingClientRect();
+      const naturalBodyRect = body!.getBoundingClientRect();
+      const naturalMainRect = main!.getBoundingClientRect();
+
+      expandedW =
+        naturalRootRect.width || this.getDesignWidth() * this.scaleFactor;
+      expandedH = naturalRootRect.height || EXPANDED_HEIGHT * this.scaleFactor;
+      expandedCoverX = naturalCoverRect.left - naturalRootRect.left;
+      expandedCoverY = naturalCoverRect.top - naturalRootRect.top;
+      expandedCoverSize = naturalCoverRect.width || 58 * this.scaleFactor;
+      bodyPadLeft = Math.max(0, naturalBodyRect.left - naturalMainRect.left);
+    }
+
+    const endW = toMinimized ? discSize : expandedW;
+    const endH = toMinimized ? discSize : expandedH;
+    const endRadius = toMinimized ? minimizedRadius : expandedRadius;
+
+    let endLeft: number;
+    let endTop: number;
+    let anchorRight: boolean;
+
+    if (!wasUserPositioned) {
+      anchorRight = isCornerRight;
+      endLeft = isCornerRight ? W - cornerMargin - endW : cornerMargin;
+      endTop = isCornerBottom ? H - cornerMargin - endH : cornerMargin;
+    } else {
+      const centerX = startRect.left + startRect.width * 0.5;
+      const side: "left" | "right" =
+        this.dragState.side ?? (centerX < W * 0.5 ? "left" : "right");
+      anchorRight = side === "right";
+      endLeft = anchorRight ? startRect.right - endW : startRect.left;
+      endTop = startRect.top + (startRect.height - endH) * 0.5;
+    }
+
+    endLeft = Math.max(
+      safePad,
+      Math.min(Math.max(safePad, W - endW - safePad), endLeft),
+    );
+    endTop = Math.max(
+      safePad,
+      Math.min(Math.max(safePad, H - endH - safePad), endTop),
+    );
+
+    const endCoverX = toMinimized ? 0 : expandedCoverX;
+    const endCoverY = toMinimized ? 0 : expandedCoverY;
+    const endCoverSize = toMinimized ? discSize : expandedCoverSize;
+
+    this.activeMorphMeta = {
+      expandedW,
+      expandedH,
+      expandedCoverX,
+      expandedCoverY,
+      expandedCoverSize,
+      bodyPadLeft,
+      wasUserPositioned,
+    };
 
     const rawScale = getComputedStyle(root).getPropertyValue("--nmpv3-slow-mo");
     const slowMo = Number.parseFloat(rawScale);
-    const total = 300 * (Number.isFinite(slowMo) && slowMo > 0 ? slowMo : 1);
+    const speedFactor = Number.isFinite(slowMo) && slowMo > 0 ? slowMo : 1;
+    const duration =
+      (toMinimized ? MORPH_COLLAPSE_MS : MORPH_EXPAND_MS) * speedFactor;
 
-    this.morphTimer =
-      browserWindow?.setTimeout(() => {
-        this.morphTimer = null;
-        delete root.dataset.morphing;
-      }, total + 40) ?? null;
+    // 在浏览器绘制前写入动画起点
+    root.dataset.morphing = toMinimized ? "collapsing" : "expanding";
+    root.style.transition = "";
+    coverWrap!.style.transition = "";
+    root.style.overflow = "hidden";
+    root.style.minWidth = "0px";
+    root.style.minHeight = "0px";
+    inner!.style.width = `${expandedW.toFixed(2)}px`;
+    inner!.style.height = `${expandedH.toFixed(2)}px`;
+    main!.style.paddingLeft = `${bodyPadLeft.toFixed(2)}px`;
+
+    const applyFrame = (rawProgress: number) => {
+      const t = Math.min(1, Math.max(0, rawProgress));
+      const e = easeMorphOut(t);
+
+      const curL = startRect.left + (endLeft - startRect.left) * e;
+      const curT = startRect.top + (endTop - startRect.top) * e;
+      const curW = startRect.width + (endW - startRect.width) * e;
+      const curH = startRect.height + (endH - startRect.height) * e;
+      const curR = startRadius + (endRadius - startRadius) * e;
+
+      root.style.left = `${curL.toFixed(2)}px`;
+      root.style.top = `${curT.toFixed(2)}px`;
+      root.style.right = "auto";
+      root.style.bottom = "auto";
+      root.style.width = `${curW.toFixed(2)}px`;
+      root.style.height = `${curH.toFixed(2)}px`;
+      root.style.borderRadius = `${curR.toFixed(2)}px`;
+
+      const curCoverX = startCoverX + (endCoverX - startCoverX) * e;
+      const curCoverY = startCoverY + (endCoverY - startCoverY) * e;
+      const curCoverS = startCoverSize + (endCoverSize - startCoverSize) * e;
+
+      coverWrap!.style.left = `${curCoverX.toFixed(2)}px`;
+      coverWrap!.style.top = `${curCoverY.toFixed(2)}px`;
+      coverWrap!.style.width = `${curCoverS.toFixed(2)}px`;
+      coverWrap!.style.height = `${curCoverS.toFixed(2)}px`;
+      coverWrap!.style.minWidth = `${curCoverS.toFixed(2)}px`;
+      coverWrap!.style.flexBasis = `${curCoverS.toFixed(2)}px`;
+
+      const morphP = toMinimized ? e : 1 - e;
+      root.style.setProperty("--nmpv3-morph-p", morphP.toFixed(4));
+
+      const contentAlpha = toMinimized
+        ? 1 - smoothstep01(t / 0.36)
+        : smoothstep01((t - 0.24) / 0.64);
+      const shiftDir = anchorRight ? 1 : -1;
+      const contentShift = (1 - contentAlpha) * 8 * shiftDir;
+      root.style.setProperty(
+        "--nmpv3-morph-content-opacity",
+        contentAlpha.toFixed(4),
+      );
+      root.style.setProperty(
+        "--nmpv3-morph-content-shift",
+        `${contentShift.toFixed(2)}px`,
+      );
+    };
+
+    const finishMorph = () => {
+      root.style.transition = "none";
+      coverWrap!.style.transition = "none";
+      this.cancelActiveMorph(false);
+
+      if (wasUserPositioned) {
+        const finalSide: "left" | "right" =
+          endLeft + endW * 0.5 < W * 0.5 ? "left" : "right";
+        this.dragState.side = finalSide;
+        root.dataset.side = finalSide;
+        this.applyFloatingPosition(endLeft, endTop);
+      } else {
+        root.style.left = "";
+        root.style.top = "";
+        root.style.right = "";
+        root.style.bottom = "";
+        root.classList.remove(sc.userPositioned);
+      }
+
+      this.isMinimized = toMinimized;
+      this.updateView();
+      void root.offsetWidth;
+      root.style.transition = "";
+      coverWrap!.style.transition = "";
+
+      const committedRect = root.getBoundingClientRect();
+      this.fluid.syncMorphResult(
+        committedRect.width > 16 ? committedRect.left : endLeft,
+        committedRect.height > 16 ? committedRect.top : endTop,
+        committedRect.width > 16 ? committedRect.width : endW,
+        committedRect.height > 16 ? committedRect.height : endH,
+        wasUserPositioned,
+      );
+      this.persistSettings();
+      this.startIdleTimer();
+    };
+
+    applyFrame(0);
+    const startTs = win.performance?.now?.() ?? Date.now();
+
+    const step = (now: number) => {
+      if (this.destroyed) {
+        this.cancelActiveMorph(true);
+        return;
+      }
+      const elapsed = Math.max(0, now - startTs);
+      const progress = duration > 0 ? Math.min(1, elapsed / duration) : 1;
+      applyFrame(progress);
+
+      if (progress >= 1) {
+        this.morphFrameId = null;
+        finishMorph();
+        return;
+      }
+
+      this.morphFrameId = win.requestAnimationFrame(step);
+    };
+
+    this.morphFrameId = win.requestAnimationFrame(step);
   }
 
   private warnIfFixedContextBroken(): void {
@@ -842,37 +1292,90 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       () => void this.previous(),
     );
     this.listen(this.elements.nextButton, "click", () => void this.next());
-    this.bindTrackScrub(
+    this.cancelProgressScrub = this.bindTrackScrub(
       this.elements.progressTrack,
-      (ratio) => this.previewSeek(ratio),
-      (ratio) => this.commitSeek(ratio),
+      {
+        onDrag: (ratio) => {
+          this.seekPreviewRatio = ratio;
+          this.showSeekPreview(ratio);
+          renderProgressPosition(
+            this.elements,
+            ratio * this.duration,
+            this.duration,
+          );
+        },
+        onEnd: (ratio) => {
+          this.seekPreviewRatio = null;
+          this.showSeekPreview(null);
+          if (ratio !== null && this.duration > 0) {
+            this.seekTo(ratio * this.duration);
+          } else {
+            renderProgressPosition(
+              this.elements,
+              this.currentTime,
+              this.duration,
+            );
+          }
+        },
+        onHover: (ratio) => this.showSeekPreview(ratio),
+      },
     );
-    this.bindTrackScrub(
-      this.elements.volumeTrack,
-      (ratio) => this.setVolume(ratio),
-      (ratio) => this.setVolume(ratio),
-    );
-    this.listen(this.elements.lyricsButton, "click", () => {
-      const showLyrics = !this.config.showLyrics;
-      this.config = normalizeConfig({
-        ...this.config,
-        showLyrics,
-      });
-      if (!showLyrics) {
-        this.lyrics = [];
-        this.currentLyric = null;
-        this.lyricStatus = "hidden";
-      }
-      this.persistSettings();
-      this.updateView();
+    this.bindTrackScrub(this.elements.volumeTrack, {
+      onDrag: (ratio) => this.setVolume(ratio),
+      onEnd: (ratio) => {
+        if (ratio !== null) {
+          this.setVolume(ratio);
+        }
+      },
+    });
+    this.bindProgressKeys();
 
-      if (showLyrics && this.currentSong) {
-        void this.loadLyrics(this.currentSong.id, this.loadGeneration).then(
-          () => {
-            this.syncLyric();
-            this.updateView();
-          },
-        );
+    this.listen(this.elements.volumeTrack, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+      const step = e.shiftKey ? 0.2 : 0.05;
+      let next: number | null = null;
+
+      switch (e.key) {
+        case "ArrowRight":
+        case "ArrowUp":
+          next = this.config.volume + step;
+          break;
+        case "ArrowLeft":
+        case "ArrowDown":
+          next = this.config.volume - step;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = 1;
+          break;
+        default:
+          return;
+      }
+
+      e.preventDefault();
+      this.setVolume(Math.min(1, Math.max(0, next)));
+    });
+    this.listen(this.elements.followLyricsButton, "click", () => {
+      void this.updateConfig({ followLyrics: !this.config.followLyrics });
+    });
+    this.listen(this.elements.lyricsContainer, "click", (event) => {
+      // 若指针轻点刚由 FluidEdgeController 处理过则避免重复跳转；键盘/辅助技术/脚本 click 照常响应
+      if (this.fluid.consumeRecentPointerLyricSeek()) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const lineNode = target.closest<HTMLElement>("[data-lyric-time]");
+      if (!lineNode?.dataset.lyricTime) {
+        return;
+      }
+      const seekSec = Number.parseFloat(lineNode.dataset.lyricTime);
+      if (Number.isFinite(seekSec)) {
+        this.seekTo(seekSec);
       }
     });
     this.listen(this.elements.modeButton, "click", () => {
@@ -881,11 +1384,65 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       this.updateView();
     });
     this.listen(this.elements.playlistButton, "click", () => {
-      this.isPlaylistOpen =
-        this.config.showPlaylist && this.playlist.length > 1
-          ? !this.isPlaylistOpen
-          : false;
-      this.updateView();
+      this.setPlaylistOpen(!this.isPlaylistOpen);
+    });
+
+    /*
+     * 配合 roving tabindex：列表里只有一行能 Tab 进来，
+     * 行间移动靠方向键，Home/End 到两端。
+     */
+    this.listen(this.elements.playlistList, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+      const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+
+      if (!keys.includes(e.key)) {
+        return;
+      }
+
+      const items = Array.from(
+        this.elements.playlistList.querySelectorAll<HTMLElement>(
+          `.${c.playlistItem}`,
+        ),
+      );
+
+      if (items.length === 0) {
+        return;
+      }
+
+      const current = items.indexOf(e.target as HTMLElement);
+
+      if (current === -1) {
+        return;
+      }
+
+      let next = current;
+
+      switch (e.key) {
+        case "ArrowDown":
+          next = Math.min(items.length - 1, current + 1);
+          break;
+        case "ArrowUp":
+          next = Math.max(0, current - 1);
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = items.length - 1;
+          break;
+      }
+
+      e.preventDefault();
+      if (next === current) {
+        return;
+      }
+
+      const previousTabStop = items.find((item) => item.tabIndex === 0);
+      if (previousTabStop) {
+        previousTabStop.tabIndex = -1;
+      }
+      items[next].tabIndex = 0;
+      items[next].focus();
     });
     this.listen(this.elements.minimizeButton, "click", () => {
       if (
@@ -895,18 +1452,15 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         return;
       }
 
-      this.enterMorphState();
-      this.isMinimized = !this.isMinimized;
-      if (!this.isMinimized) {
-        this.clearIdleStateClasses();
-      }
-      this.persistSettings();
-      this.updateView();
-      this.reposeForSizeChange(this.isMinimized);
-      this.startIdleTimer();
+      this.setMinimizedState(!this.isMinimized, true);
     });
-    // 键盘激活封面（Enter/Space）：指针点击走 pointerup 路径，这里只兜键盘
+    // 支持键盘激活封面，以及点击唱片时反向播放收起动画。
     this.listen(this.elements.cover.parentElement, "click", (event) => {
+      if (this.morphFrameId !== null && this.isMinimized) {
+        this.setMinimizedState(false, true);
+        return;
+      }
+
       if ((event as MouseEvent).detail !== 0) {
         return;
       }
@@ -925,10 +1479,9 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       const generation = this.beginSourceLoad();
       const shouldResume = this.isPlaying;
       this.persistProgress(true);
+      this.setPlaylistOpen(false, (event as MouseEvent).detail === 0);
       this.currentIndex = Number(item.dataset.index);
       void this.loadCurrentSong(shouldResume, generation);
-      this.isPlaylistOpen = false;
-      this.updateView();
     });
     // 系统明暗切换时重新解析（仅 auto 需要）
     this.cleanup.push(
@@ -981,8 +1534,11 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       this.listen(browserWindow, "resize", () => {
         // 任何档位都要按容器可用宽度重新适配，否则窄屏会被压扁
         this.applyScaleFit();
-        // 尺寸变化带 300ms 过渡，等落定后再贴回原来那一侧
-        this.scheduleSnapToSide();
+        this.fluid.notifyLayoutChange();
+        if (!this.fluid.isActive()) {
+          // 尺寸变化带 300ms 过渡，等落定后再贴回原来那一侧
+          this.scheduleSnapToSide();
+        }
       });
       // 页面滚动后浮动播放器可能落到视口外，滚动结束再拉回可视区域
       this.listen(
@@ -1001,17 +1557,43 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   private bindAudioEvents(): void {
     this.cleanup.push(
       this.audio.on("loadedmetadata", () => {
+        if (this.pendingAudioSourceGeneration !== null) {
+          return;
+        }
         const audioState = this.audio.getState();
-        this.duration = audioState.duration;
+        if (
+          Number.isFinite(audioState.currentTime) &&
+          audioState.currentTime > 0
+        ) {
+          this.currentTime = audioState.currentTime;
+        }
+        if (Number.isFinite(audioState.duration) && audioState.duration > 0) {
+          this.duration = audioState.duration;
+        }
+        this.fluid.syncPlayback(this.isPlaying, this.currentTime);
+        this.syncLyric();
         this.updateView();
       }),
       this.audio.on("timeupdate", () => {
+        if (this.pendingAudioSourceGeneration !== null) {
+          return;
+        }
         const audioState = this.audio.getState();
-        // 拖动进度条期间以手指位置为准，不被 timeupdate 回拉
-        if (!this.scrubbing) {
+        // 元数据尚未就绪时忽略空资源重置产生的初始 timeupdate(0, NaN)，避免冲掉预设时长与预跳转进度
+        if (
+          !this.isPlaying &&
+          audioState.currentTime === 0 &&
+          (!Number.isFinite(audioState.duration) || audioState.duration <= 0)
+        ) {
+          return;
+        }
+        if (Number.isFinite(audioState.currentTime)) {
           this.currentTime = audioState.currentTime;
         }
-        this.duration = audioState.duration;
+        if (Number.isFinite(audioState.duration) && audioState.duration > 0) {
+          this.duration = audioState.duration;
+        }
+        this.fluid.syncPlayback(this.isPlaying, this.currentTime);
         this.persistProgress(false);
         this.syncLyric();
         this.updateView();
@@ -1126,6 +1708,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   }
 
   private beginSourceLoad(): number {
+    this.cancelProgressScrub?.();
     return ++this.loadGeneration;
   }
 
@@ -1154,14 +1737,20 @@ export class NMPv3PlayerInstance implements NMPv3Player {
      * 切歌意味着用户主动离开了那首，回头再放应当从头开始；
      * 暂停/离开页面仍然保留进度，由 persistProgress 负责。
      */
+    this.cancelProgressWrite();
     this.clearProgress();
 
+    // 音频地址更换前，媒体事件仍属于上一首曲目
+    this.pendingAudioSourceGeneration = generation;
     this.currentSong = song;
     this.currentTime = 0;
     this.duration = song.duration ? song.duration / 1000 : 0;
     this.currentLyric = null;
+    this.currentLyricIndex = -1;
+    this.currentLyricProgress = 0;
     this.lyrics = [];
-    this.lyricStatus = this.config.showLyrics ? "loading" : "hidden";
+    this.fluid.syncLyric(null);
+    this.lyricStatus = hasEnabledLyrics(this.config) ? "loading" : "hidden";
     this.setStatus("loading");
 
     try {
@@ -1173,6 +1762,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         return null;
       }
 
+      this.pendingAudioSourceGeneration = null;
       this.restoreProgress(song);
       await this.loadLyrics(song.id, generation);
 
@@ -1205,6 +1795,10 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       }
 
       return null;
+    } finally {
+      if (this.pendingAudioSourceGeneration === generation) {
+        this.pendingAudioSourceGeneration = null;
+      }
     }
   }
 
@@ -1252,7 +1846,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   ): Promise<void> {
     const lyricGeneration = ++this.lyricGeneration;
 
-    if (!this.config.showLyrics) {
+    if (!hasEnabledLyrics(this.config)) {
       this.lyrics = [];
       this.lyricStatus = "hidden";
       return;
@@ -1288,7 +1882,78 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   }
 
   private syncLyric(): void {
-    this.currentLyric = findActiveLyric(this.lyrics, this.currentTime);
+    const detail = syncLyricDetail(
+      this.lyrics,
+      this.currentTime,
+      this.duration,
+    );
+    this.currentLyric = detail.line;
+    this.currentLyricIndex = detail.index;
+    this.currentLyricProgress = detail.progress;
+    this.fluid.syncLyric(this.currentLyric);
+  }
+
+  /** 播放期间逐帧更新句内高亮，歌词换行时更新视图。 */
+  private startLyricTicker(): void {
+    const browserWindow = getWindow();
+    if (
+      !browserWindow ||
+      typeof browserWindow.requestAnimationFrame !== "function" ||
+      this.lyricTickFrame !== null ||
+      this.destroyed
+    ) {
+      return;
+    }
+
+    const tick = () => {
+      this.lyricTickFrame = null;
+      if (
+        this.destroyed ||
+        !this.isPlaying ||
+        !hasEnabledLyrics(this.config) ||
+        this.lyrics.length === 0
+      ) {
+        return;
+      }
+
+      const audioState = this.audio.getState();
+      if (
+        Number.isFinite(audioState.currentTime) &&
+        audioState.currentTime >= 0
+      ) {
+        this.currentTime = audioState.currentTime;
+      }
+      if (Number.isFinite(audioState.duration) && audioState.duration > 0) {
+        this.duration = audioState.duration;
+      }
+
+      const previousIndex = this.currentLyricIndex;
+      this.syncLyric();
+
+      if (this.currentLyricIndex !== previousIndex) {
+        this.updateView();
+      } else if (this.currentLyric?.text) {
+        const pct =
+          Math.round(
+            Math.max(0, Math.min(1, this.currentLyricProgress)) * 1000,
+          ) / 10;
+        this.elements.lyricOriginal.style.setProperty(
+          "--nmpv3-lyric-progress",
+          `${pct}%`,
+        );
+      }
+
+      this.lyricTickFrame = browserWindow.requestAnimationFrame(tick);
+    };
+
+    this.lyricTickFrame = browserWindow.requestAnimationFrame(tick);
+  }
+
+  private stopLyricTicker(): void {
+    if (this.lyricTickFrame !== null) {
+      getWindow()?.cancelAnimationFrame?.(this.lyricTickFrame);
+      this.lyricTickFrame = null;
+    }
   }
 
   /**
@@ -1298,9 +1963,12 @@ export class NMPv3PlayerInstance implements NMPv3Player {
    */
   private bindTrackScrub(
     track: HTMLElement,
-    onPreview: (ratio: number) => void,
-    onCommit: (ratio: number) => void,
-  ): void {
+    handlers: {
+      onDrag: (ratio: number) => void;
+      onEnd: (ratio: number | null) => void;
+      onHover?: (ratio: number | null) => void;
+    },
+  ): () => void {
     const browserWindow = getWindow();
     let ratio = 0;
     let frame: number | null = null;
@@ -1316,106 +1984,163 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     };
 
-    const schedulePreview = () => {
-      if (!browserWindow || frame !== null) {
-        return;
-      }
-
-      frame = browserWindow.requestAnimationFrame(() => {
-        frame = null;
-        onPreview(ratio);
-      });
-    };
-
-    const finish = (event: PointerEvent, commit: boolean) => {
-      if (activePointer === null || event.pointerId !== activePointer) {
-        return;
-      }
-
+    const stopTracking = () => {
       if (browserWindow && frame !== null) {
         browserWindow.cancelAnimationFrame(frame);
         frame = null;
       }
-
-      if (track.hasPointerCapture?.(event.pointerId)) {
-        track.releasePointerCapture?.(event.pointerId);
-      }
-
+      const pointerId = activePointer;
       activePointer = null;
       delete track.dataset.scrubbing;
-      this.scrubbing = false;
-
-      if (commit) {
-        onCommit(ratio);
-      } else {
-        onPreview(ratio);
+      if (pointerId !== null && track.hasPointerCapture?.(pointerId)) {
+        track.releasePointerCapture(pointerId);
       }
     };
+
+    const reset = () => {
+      if (activePointer !== null) {
+        stopTracking();
+        handlers.onEnd(null);
+      } else {
+        handlers.onHover?.(null);
+      }
+    };
+    this.cleanup.push(stopTracking);
 
     this.listen(track, "pointerdown", (event) => {
       const pointerEvent = event as PointerEvent;
 
-      if (pointerEvent.button !== 0) {
+      if (pointerEvent.button !== 0 || activePointer !== null) {
         return;
       }
 
       activePointer = pointerEvent.pointerId;
       ratio = ratioFromPointer(pointerEvent);
       track.dataset.scrubbing = "true";
-      this.scrubbing = true;
       try {
         track.setPointerCapture?.(pointerEvent.pointerId);
       } catch {
-        // 同上
+        // 指针结束后，浏览器可能已释放捕获。
       }
       pointerEvent.preventDefault();
-      onPreview(ratio);
+      handlers.onDrag(ratio);
     });
+
+    const onHover = (event: Event) => {
+      const pointerEvent = event as PointerEvent;
+      if (activePointer === null && pointerEvent.pointerType !== "touch") {
+        handlers.onHover?.(ratioFromPointer(pointerEvent));
+      }
+    };
+    if (handlers.onHover) {
+      this.listen(track, "pointerenter", onHover);
+      this.listen(track, "pointerleave", () => {
+        if (activePointer === null) {
+          handlers.onHover?.(null);
+        }
+      });
+    }
 
     this.listen(track, "pointermove", (event) => {
       const pointerEvent = event as PointerEvent;
-
-      if (activePointer === null || pointerEvent.pointerId !== activePointer) {
+      if (activePointer === null) {
+        if (handlers.onHover) {
+          onHover(event);
+        }
+        return;
+      }
+      if (pointerEvent.pointerId !== activePointer) {
         return;
       }
 
       ratio = ratioFromPointer(pointerEvent);
-      schedulePreview();
-    });
-
-    this.listen(track, "pointerup", (event) =>
-      finish(event as PointerEvent, true),
-    );
-    this.listen(track, "pointercancel", (event) =>
-      finish(event as PointerEvent, false),
-    );
-
-    // 键盘激活（Enter/Space）时 detail 为 0，交给热键处理，避免跳到 0 秒
-    this.listen(track, "click", (event) => {
-      if ((event as MouseEvent).detail === 0) {
+      if (frame !== null) {
         return;
       }
+
+      if (browserWindow) {
+        frame = browserWindow.requestAnimationFrame(() => {
+          frame = null;
+          handlers.onDrag(ratio);
+        });
+      } else {
+        handlers.onDrag(ratio);
+      }
+    });
+
+    this.listen(track, "pointerup", (event) => {
+      const pointerEvent = event as PointerEvent;
+      if (pointerEvent.pointerId === activePointer) {
+        const finalRatio = ratioFromPointer(pointerEvent);
+        stopTracking();
+        handlers.onEnd(finalRatio);
+      }
+    });
+    for (const type of ["pointercancel", "lostpointercapture"]) {
+      this.listen(track, type, (event) => {
+        if ((event as PointerEvent).pointerId === activePointer) {
+          reset();
+        }
+      });
+    }
+
+    return reset;
+  }
+
+  private bindProgressKeys(): void {
+    this.listen(this.elements.progressTrack, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+
+      if (this.duration <= 0) {
+        return;
+      }
+
+      const step = e.shiftKey ? 30 : 5;
+      let next: number | null = null;
+
+      switch (e.key) {
+        case "ArrowRight":
+        case "ArrowUp":
+          next = this.currentTime + step;
+          break;
+        case "ArrowLeft":
+        case "ArrowDown":
+          next = this.currentTime - step;
+          break;
+        case "PageUp":
+          next = this.currentTime + 30;
+          break;
+        case "PageDown":
+          next = this.currentTime - 30;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = this.duration;
+          break;
+        default:
+          return;
+      }
+
+      e.preventDefault();
+      this.seekTo(Math.min(this.duration, Math.max(0, next)));
     });
   }
 
-  /** 拖动中的进度预览：只更新界面与歌词，不触碰 audio */
-  private previewSeek(ratio: number): void {
-    if (this.duration <= 0) {
+  private showSeekPreview(ratio: number | null): void {
+    const preview = this.elements.seekPreview;
+    if (ratio === null || this.duration <= 0) {
+      preview.hidden = true;
       return;
     }
 
-    this.currentTime = ratio * this.duration;
-    this.syncLyric();
-    this.updateView();
-  }
-
-  /** 松手提交 seek */
-  private commitSeek(ratio: number): void {
-    if (this.duration <= 0) {
-      return;
+    const label = formatTime(ratio * this.duration);
+    if (preview.textContent !== label) {
+      preview.textContent = label;
     }
-
-    this.seekTo(ratio * this.duration);
+    preview.style.setProperty("--nmpv3-seek-position", `${ratio * 100}%`);
+    preview.hidden = false;
   }
 
   private setStatus(status: NMPv3LoadStatus): void {
@@ -1428,6 +2153,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.status = "error";
     this.errorMessage = error instanceof Error ? error.message : fallback;
     this.isPlaying = false;
+    this.stopLyricTicker();
+    this.fluid.syncPlayback(false, this.currentTime);
     this.updateView();
     emit(this.target, "nmpv3:error", {
       player: this,
@@ -1441,18 +2168,26 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       song: this.currentSong,
       isPlaying: this.isPlaying,
       currentTime: this.currentTime,
+      seekPreviewTime:
+        this.seekPreviewRatio === null
+          ? undefined
+          : this.seekPreviewRatio * this.duration,
       duration: this.duration,
       volume: this.config.volume,
       status: this.status,
       errorMessage: this.errorMessage,
       lyric: this.currentLyric,
+      lyrics: this.lyrics,
+      lyricIndex: this.currentLyricIndex,
+      lyricProgress: this.currentLyricProgress,
       lyricStatus: this.lyricStatus,
       playMode: this.playMode,
       currentIndex: this.currentIndex,
       playlist: this.playlist,
       showLyrics: this.config.showLyrics,
+      followLyrics: this.config.followLyrics,
       isPlaylistOpen: this.isPlaylistOpen,
-      isMinimized: this.isMinimized,
+      isMinimized: this.morphVisualMinimized ?? this.isMinimized,
     });
     this.syncFloatingSideAttribute();
     this.queueViewportSnap();
@@ -1466,7 +2201,6 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     const state: StoredState = {
       volume: this.config.volume,
       playMode: this.playMode,
-      showLyrics: this.config.showLyrics,
       minimized: this.isMinimized,
     };
 
@@ -1604,6 +2338,19 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
     this.idleTimer =
       getWindow()?.setTimeout(() => {
+        // 元素重绘可能打断离开事件，停靠前以 DOM 当前状态为准。
+        const root = this.elements.root;
+        const doc = root.ownerDocument;
+        const reallyHovering = root.matches?.(":hover") ?? false;
+        const reallyFocused =
+          doc?.activeElement != null && root.contains(doc.activeElement);
+
+        if (reallyHovering || reallyFocused) {
+          return;
+        }
+
+        this.isHovering = false;
+        this.isFocusedWithin = false;
         this.triggerIdleDock();
       }, 5000) ?? null;
   }
@@ -1710,6 +2457,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   private shouldEnableIdleDock(): boolean {
     return (
       this.isMinimized &&
+      !this.fluid.isDockedInMarquee() &&
       this.config.position !== "static" &&
       this.config.embedMode !== "article"
     );
@@ -1796,14 +2544,94 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   }
 
   private storagePrefix(config: NMPv3Config): string {
-    const key =
+    const raw =
       config.storageKey ||
       this.target.id ||
       (config.songId ? `song:${config.songId}` : "") ||
       (config.playlistId ? `playlist:${config.playlistId}` : "") ||
       "global";
 
+    /*
+     * storage-key 可能来自 HTML 属性或短代码，理论上可以是任意字符串。
+     * 只保留安全字符并限长，其余替换成下划线，避免拼出奇怪的 localStorage 键。
+     * 常规取值（song:123 / playlist:456 / 元素 id）不受影响。
+     */
+    const key =
+      String(raw)
+        .replace(/[^a-zA-Z0-9:_-]/g, "_")
+        .slice(0, 64) || "global";
+
     return `nmpv3:${key}`;
+  }
+
+  /** 同步歌单、外置歌词和关闭后的键盘焦点。 */
+  private setPlaylistOpen(open: boolean, restoreFocus = false): void {
+    const canOpen = this.config.showPlaylist && this.playlist.length > 1;
+    const next = canOpen ? open : false;
+
+    if (next === this.isPlaylistOpen) {
+      return;
+    }
+
+    this.isPlaylistOpen = next;
+    this.fluid.refreshFollowPillVisibility();
+    this.updateView();
+
+    if (!next && restoreFocus) {
+      this.elements.playlistButton.focus?.();
+    }
+  }
+
+  /** 歌单的两条额外关闭途径：Esc 与点击面板外部 */
+  private setupPlaylistDismiss(): void {
+    const doc = getDocument();
+
+    if (!doc) {
+      return;
+    }
+
+    this.listen(doc, "keydown", (event) => {
+      const e = event as KeyboardEvent;
+
+      if (e.defaultPrevented || e.key !== "Escape" || !this.isPlaylistOpen) {
+        return;
+      }
+
+      e.preventDefault();
+      this.setPlaylistOpen(
+        false,
+        e.composedPath().includes(this.elements.playlistPanel),
+      );
+    });
+
+    this.listen(
+      doc,
+      "pointerdown",
+      (event) => {
+        if (!this.isPlaylistOpen) {
+          return;
+        }
+
+        const target = event.target as Node | null;
+
+        if (!target) {
+          return;
+        }
+
+        // 面板内部与触发按钮自己处理，其余位置一律关闭
+        if (this.elements.playlistPanel.contains(target)) {
+          return;
+        }
+
+        if (this.elements.playlistButton.contains(target)) {
+          return;
+        }
+
+        this.setPlaylistOpen(false);
+      },
+      // 捕获阶段：内部元素 stopPropagation 也不影响关闭
+      { capture: true },
+    );
   }
 
   private setupHotkeys(): void {
@@ -1821,6 +2649,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   private handleHotkey(event: KeyboardEvent): void {
     if (
       !this.config.hotkeys ||
+      event.defaultPrevented ||
       // 带修饰键的组合键属于浏览器/系统快捷键（Ctrl+R 刷新、Ctrl+L 聚焦地址栏等），
       // 不得被播放器热键吞掉
       event.ctrlKey ||
@@ -1828,7 +2657,6 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       event.altKey ||
       // 输入法组字过程中不响应热键，避免误触发
       event.isComposing ||
-      (!this.isHovering && !this.isFocusedWithin) ||
       // 输入框中不拦截键盘事件，避免干扰用户输入
       isEditableTarget(event.target)
     ) {
@@ -1836,10 +2664,32 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     }
 
     const key = event.key.toLowerCase();
+    const path = event.composedPath();
+    const focusedPlayer = path.find(
+      (node) =>
+        node instanceof HTMLElement && node.classList.contains(c.player),
+    );
+    if (
+      focusedPlayer ? focusedPlayer !== this.elements.root : !this.isHovering
+    ) {
+      return;
+    }
+    if (
+      key === " " &&
+      path.some(
+        (node) =>
+          node instanceof Element &&
+          node.matches("button, summary, [role=button]"),
+      )
+    ) {
+      return;
+    }
 
     if (key === " " || key === "k") {
       event.preventDefault();
-      void this.toggle();
+      if (!event.repeat) {
+        void this.toggle();
+      }
     } else if (key === "j") {
       event.preventDefault();
       void this.previous();
@@ -2001,12 +2851,8 @@ export class NMPv3PlayerInstance implements NMPv3Player {
         Date.now() >= this.dragState.suppressClickUntil
       ) {
         if (this.isMinimized) {
-          this.isMinimized = false;
           this.dragState.suppressClickUntil = Date.now() + 350;
-          this.clearIdleStateClasses();
-          this.persistSettings();
-          this.updateView();
-          this.reposeForSizeChange(this.isMinimized);
+          this.setMinimizedState(false, true);
         } else {
           // 点击（非拖拽）由这里分发，不依赖 click 事件：
           // root 上的 setPointerCapture 会把 click 重定向，子元素的 click 监听收不到
@@ -2025,7 +2871,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       // 每次按下都重置，避免上一次的落点泄漏到本次判定
       this.pressTarget = null;
 
-      if (event.button !== 0 || !this.canDrag()) {
+      if (this.fluid.isActive() || event.button !== 0 || !this.canDrag()) {
         return;
       }
 
@@ -2093,14 +2939,17 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.activateCover();
   }
 
+  private expandFromMinimized(): void {
+    if (!this.isMinimized) {
+      return;
+    }
+    this.setMinimizedState(false, true);
+  }
+
   /** 封面激活：最小化时展开，展开态跳转网易云单曲页 */
   private activateCover(): void {
     if (this.isMinimized) {
-      this.isMinimized = false;
-      this.clearIdleStateClasses();
-      this.persistSettings();
-      this.updateView();
-      this.scheduleReposeIfNeeded();
+      this.expandFromMinimized();
       return;
     }
 
@@ -2150,6 +2999,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     root.dataset.resolvedTheme = resolved.palette.scheme;
     root.dataset.palette = this.config.palette;
     this.palette = resolved;
+    this.fluid.syncPalette(resolved.palette);
   }
 
   /** 当前配色解析结果（诊断 / 测试用） */
@@ -2273,6 +3123,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     const browserWindow = getWindow();
 
     if (
+      this.fluid.isActive() ||
       !browserWindow ||
       this.destroyed ||
       this.config.position === "static" ||
@@ -2311,7 +3162,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.dragState.side = side;
     root.dataset.side = side;
     this.applyFloatingPosition(left, top);
-    // 这次定位由我们负责，短时间内不要被视口夹取回写覆盖
+    // 暂停视口位置校正，避免覆盖刚应用的贴边位置
     this.holdViewportSnap();
   }
 
@@ -2363,6 +3214,15 @@ export class NMPv3PlayerInstance implements NMPv3Player {
    */
   private reposeForSizeChange(minimized: boolean): void {
     const browserWindow = getWindow();
+
+    if (this.fluid.isActive()) {
+      browserWindow?.setTimeout(() => {
+        if (!this.destroyed) {
+          this.fluid.notifyLayoutChange();
+        }
+      }, RESIZE_GUARD_MS);
+      return;
+    }
 
     if (
       !browserWindow ||
@@ -2461,6 +3321,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     this.dragState.moved = false;
     this.dragState.ready = false;
     this.dragState.pointerId = null;
+    this.fluid.resetUserPosition();
   }
 
   private snapToViewportEdge(): void {
@@ -2498,9 +3359,11 @@ export class NMPv3PlayerInstance implements NMPv3Player {
     const browserWindow = getWindow();
 
     if (
+      this.fluid.isActive() ||
       this.config.position === "static" ||
       !browserWindow ||
       this.elements.root.dataset.resizing === "true" ||
+      Boolean(this.elements.root.dataset.morphing) ||
       this.hasIdleStateClasses()
     ) {
       return;
@@ -2526,6 +3389,7 @@ export class NMPv3PlayerInstance implements NMPv3Player {
   private queueViewportSnap(): void {
     const browserWindow = getWindow();
     if (
+      this.fluid.isActive() ||
       !browserWindow ||
       this.config.position === "static" ||
       this.config.embedMode === "article" ||
@@ -2561,6 +3425,18 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       this.hasIdleStateClasses()
     ) {
       return null;
+    }
+
+    if (this.fluid.isActive()) {
+      const fluidPos = this.fluid.getLeftTop();
+      if (!fluidPos) {
+        return null;
+      }
+      return {
+        left: fluidPos.left,
+        top: fluidPos.top,
+        side: this.getFloatingSide() ?? undefined,
+      };
     }
 
     const rect = this.elements.root.getBoundingClientRect();
@@ -2617,6 +3493,9 @@ export class NMPv3PlayerInstance implements NMPv3Player {
       this.dragState.side =
         left + width / 2 < browserWindow.innerWidth / 2 ? "left" : "right";
       this.applyFloatingPosition(left, top);
+      if (this.fluid.isActive()) {
+        this.fluid.setCenterFromLeftTop(left, top);
+      }
     }
   }
 
@@ -2678,6 +3557,17 @@ export class NMPv3PlayerInstance implements NMPv3Player {
 
     return null;
   }
+}
+
+function hasEnabledLyrics(config: NMPv3Config): boolean {
+  return (
+    config.showLyrics || (config.followLyrics && supportsFollowLyrics(config))
+  );
+}
+
+/** 把任意来源的播放模式收敛到合法枚举 */
+function normalizePlayMode(value: unknown): NMPv3PlayMode {
+  return value === "single" || value === "shuffle" ? value : "list";
 }
 
 function nextPlayMode(mode: NMPv3PlayMode): NMPv3PlayMode {

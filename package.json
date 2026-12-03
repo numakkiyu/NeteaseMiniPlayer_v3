@@ -1,6 +1,6 @@
 {
   "name": "netease-mini-player-workspace",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "private": true,
   "packageManager": "pnpm@11.7.0",
   "type": "module",
@@ -13,7 +13,7 @@
     "docs:preview": "vitepress preview docs --host 127.0.0.1",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "eslint nmpv3 nmpv3-plus docs scripts eslint.config.js --max-warnings=0",
     "format": "prettier --write --ignore-unknown README.md docs scripts .github nmpv3 nmpv3-plus package.json pnpm-workspace.yaml eslint.config.js .gitignore .prettierignore",
     "format:check": "prettier --check --ignore-unknown README.md docs scripts .github nmpv3 nmpv3-plus package.json pnpm-workspace.yaml eslint.config.js .gitignore .prettierignore",
     "validate": "pnpm typecheck && pnpm test && pnpm lint && pnpm format:check"

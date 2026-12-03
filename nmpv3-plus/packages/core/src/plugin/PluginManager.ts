@@ -92,11 +92,7 @@ export class NMPv3PlusPluginManager {
       return running;
     }
 
-    /*
-     * 超时后 running 仍在后台跑，它若最终 reject 就成了无人处理的拒绝，
-     * 在 Node 里会直接让进程退出。这里先挂一个空 catch 兜住，
-     * 真正的错误仍然通过下面的 race 抛给调用方（超时前失败的情况）。
-     */
+    // 为插件的原始 Promise 注册拒绝处理，Promise.race 仍会返回超时前的失败
     running.catch(() => {});
 
     let timer: ReturnType<typeof setTimeout> | null = null;

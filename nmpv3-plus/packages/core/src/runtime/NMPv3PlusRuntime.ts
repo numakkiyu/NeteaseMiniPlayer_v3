@@ -26,16 +26,7 @@ import type {
   NMPv3PlusSourceInput,
 } from "../types";
 
-/**
- * NMPv3+ runtime core. Composes events, store, sources, lyrics, skins, and
- * plugins behind one start/installPlugin/applySkin/bridgeHost API surface.
- */
-/**
- * 快捷键监听目标
- *
- * 有播放器根节点就监听根节点，避免抢走整页的键盘事件；
- * 没有的话退回 document，由注册表内部的目标判空逻辑兜住。
- */
+/** 优先在播放器根节点监听快捷键，没有根节点时使用 document */
 function resolveKeydownTarget(
   root: HTMLElement | null,
 ): Document | HTMLElement | null {
@@ -76,7 +67,7 @@ export class NMPv3PlusRuntime {
       options.pluginTimeout,
     );
 
-    // 插槽与快捷键都挂在播放器根节点上，先绑定再装插件
+    // 在安装插件前绑定插槽和快捷键的监听目标
     this.slots.attach(options.root ?? null);
     this.shortcuts.attach(resolveKeydownTarget(options.root ?? null));
 

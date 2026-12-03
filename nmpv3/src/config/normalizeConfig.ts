@@ -21,6 +21,10 @@ const positions: NMPv3Position[] = [
   "bottom-right",
 ];
 
+export function supportsFollowLyrics(config: NMPv3Config): boolean {
+  return config.position !== "static" && config.embedMode !== "article";
+}
+
 /**
  * 将用户传入的松散配置规范化为完整的 NMPv3Config
  * 处理枚举校验、embed/article 互斥逻辑、数值边界裁剪
@@ -39,11 +43,9 @@ export function normalizeConfig(
       : defaultConfig.embedMode);
   const embed = embedMode === "article";
   const isArticleEmbed = embedMode === "article";
-  const layout = normalizeEnum(
-    config.layout,
-    layouts,
-    isArticleEmbed ? "mini" : defaultConfig.layout,
-  );
+  const layout = isArticleEmbed
+    ? normalizeEnum(config.layout, layouts, "mini")
+    : normalizeEnum(config.layout, layouts, defaultConfig.layout);
   const position = isArticleEmbed
     ? "static"
     : normalizeEnum(config.position, positions, defaultConfig.position);
@@ -82,8 +84,57 @@ export function normalizeConfig(
     scale: normalizeScale(config.scale),
     palette: normalizePaletteId(config.palette),
     paletteFollowHost: normalizePaletteFollowHost(config.paletteFollowHost),
-    apiBaseUrl: config.apiBaseUrl ?? defaultConfig.apiBaseUrl,
+    fluidEdge: isArticleEmbed
+      ? false
+      : normalizeBoolean(config.fluidEdge, defaultConfig.fluidEdge),
+    followLyrics: isArticleEmbed
+      ? false
+      : normalizeBoolean(config.followLyrics, defaultConfig.followLyrics),
+    apiBaseUrl: normalizeApiBaseUrl(
+      config.apiBaseUrl,
+      defaultConfig.apiBaseUrl,
+    ),
   };
+}
+
+/**
+ * 校验接口基地址。
+ *
+ * apiBaseUrl 决定所有歌曲、歌单、歌词、音频地址的请求去向。
+ * 它可能来自 HTML 属性或短代码，必须限定协议、拒绝内嵌凭据，
+ * 非法值一律回落到默认值而不是原样使用。
+ * 允许相对路径（例如 "/api"）——部署在同源反代后面是常见用法。
+ */
+function normalizeApiBaseUrl(
+  value: unknown,
+  fallback: string | undefined,
+): string | undefined {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const raw = value.trim();
+
+  if (!raw) {
+    return fallback;
+  }
+
+  try {
+    const url = new URL(raw, "https://nmpv3.invalid/");
+
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return fallback;
+    }
+
+    // 不允许把凭据塞进 URL
+    if (url.username || url.password) {
+      return fallback;
+    }
+
+    return raw;
+  } catch {
+    return fallback;
+  }
 }
 
 export function mergeConfig(
@@ -94,6 +145,21 @@ export function mergeConfig(
   for (const config of configs) {
     if (!config) {
       continue;
+    }
+
+    // 后一层显式传 embed（未同时传 embedMode）时清掉前一层残留的 embedMode，反之亦然
+    if (config.embed !== undefined && config.embedMode === undefined) {
+      delete merged.embedMode;
+    } else if (config.embedMode !== undefined && config.embed === undefined) {
+      delete merged.embed;
+    }
+
+    // 切换到 article 时，若本层没有显式指定布局，不继承浮动模式的 compact/dock；
+    // 清掉继承值后由 normalizeConfig 应用 article 默认的 mini 布局。
+    const nextEmbedMode =
+      config.embedMode ?? (config.embed === true ? "article" : undefined);
+    if (nextEmbedMode === "article" && config.layout === undefined) {
+      delete merged.layout;
     }
 
     for (const [key, value] of Object.entries(config) as Array<
@@ -146,6 +212,8 @@ export function configFromElement(element: HTMLElement): Partial<NMPv3Config> {
     scale: scaleAttribute(element),
     palette: paletteAttribute(element),
     paletteFollowHost: paletteFollowHostAttribute(element),
+    fluidEdge: booleanAttribute(element, "fluid-edge", "fluidEdge"),
+    followLyrics: booleanAttribute(element, "follow-lyrics", "followLyrics"),
   };
 }
 

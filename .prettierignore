@@ -2,6 +2,7 @@ node_modules/
 **/dist/
 **/.vitepress/cache/
 docs/public/demo/assets/
+docs/fixes/
 coverage/
 pnpm-lock.yaml
 .playwright-mcp/

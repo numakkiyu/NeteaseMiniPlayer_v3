@@ -1,6 +1,6 @@
 # NMPv3+ 源码修改
 
-NMPv3+ 的源码修改要围绕框架边界进行。不应为了某个高级功能修改 NMPv3 轻量版，也不应将 Plus 默认 UI 设计为不可替换的强绑定界面。
+NMPv3+ 的源码修改要围绕框架边界进行。不应为了某个高级功能修改 NMPv3 轻量版，也不应将 Plus 默认 UI 设计为不可替换的强绑定界面
 
 ## 修改前准备
 
@@ -55,7 +55,7 @@ pnpm --filter netease-mini-player-v3-plus ui:smoke
 6. 为 manifest、安装、依赖和清理写测试
 7. 更新文档
 
-插件必须返回清理函数或清理 promise。它不应该把事件、定时器、样式和 DOM 副作用留在卸载后。
+插件必须返回清理函数或清理 promise。它不应该把事件、定时器、样式和 DOM 副作用留在卸载后
 
 ## 新增一个官方皮肤
 
@@ -68,7 +68,7 @@ pnpm --filter netease-mini-player-v3-plus ui:smoke
 5. 确认选择器可被 SkinEngine 作用域隔离
 6. 更新皮肤测试和文档
 
-皮肤应尽量通过 token 和局部 CSS 表达，不要改 NMPv3 DOM 结构。
+皮肤应尽量通过 token 和局部 CSS 表达，不要改 NMPv3 DOM 结构
 
 ## 修改 framework adapter
 
@@ -80,11 +80,11 @@ pnpm --filter netease-mini-player-v3-plus ui:smoke
 4. adapter 测试
 5. 文档示例
 
-适配器输出的是自定义元素属性，不应该引入 React、Vue 或 Svelte 运行时作为 Plus package 的硬依赖。
+适配器输出的是自定义元素属性，不应该引入 React、Vue 或 Svelte 运行时作为 Plus package 的硬依赖
 
 ## 修改 custom build
 
-CLI 修改要保证部署包里是真实文件。
+CLI 修改要保证部署包里是真实文件
 
 检查项：
 
@@ -97,7 +97,7 @@ CLI 修改要保证部署包里是真实文件。
 
 ## 修改 WordPress 或 PHP 集成
 
-WordPress 高级集成属于 Plus。它可以复制基础 `nmpv3.min.js`，再复制 Plus bootstrap、runtime、扩展、皮肤、区块文件和 manifest。
+WordPress 高级集成属于 Plus。它可以复制基础 `nmpv3.min.js`，再复制 Plus bootstrap、runtime、扩展、皮肤、区块文件和 manifest
 
 修改时要确认：
 

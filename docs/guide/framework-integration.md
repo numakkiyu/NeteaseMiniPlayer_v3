@@ -1,6 +1,6 @@
 # 框架集成总览
 
-NMPv3 与 NMPv3+ 的集成方式不同。NMPv3 是原生 Web Component，适合直接在页面中使用。NMPv3+ 是高级框架，需要在 NMPv3 之后加载，并通过适配器或组合式 API 注册扩展能力。
+NMPv3 与 NMPv3+ 的集成方式不同。NMPv3 是原生 Web Component，适合直接在页面中使用。NMPv3+ 是高级框架，需要在 NMPv3 之后加载，并通过适配器或组合式 API 注册扩展能力
 
 ## 选择规则
 
@@ -17,7 +17,7 @@ NMPv3：
 
 ```html
 <link rel="stylesheet" href="/site.css" />
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 
 <nmp-player
   playlist-id="14273792576"
@@ -36,7 +36,7 @@ nmp-player {
 NMPv3+：
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 <script>
   window.NMPv3PlusConfig = {
     enabledExtensions: ["host-sync"],
@@ -45,7 +45,7 @@ NMPv3+：
 </script>
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3-plus@3.0.1/dist/browser.js"
+  src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3-plus@latest/dist/browser.js"
 ></script>
 
 <nmp-player playlist-id="14273792576" plus-extensions="host-sync"></nmp-player>
@@ -61,7 +61,7 @@ $playlist_id = '14273792576';
 $api_base_url = '/api/netease';
 ?>
 
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 <nmp-player
   playlist-id="<?php echo esc_attr($playlist_id); ?>"
   api-base-url="<?php echo esc_url($api_base_url); ?>"
@@ -71,14 +71,14 @@ $api_base_url = '/api/netease';
 NMPv3+：
 
 ```php
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@latest/dist/nmpv3.min.js"></script>
 <script>
   window.NMPv3PlusConfig = {
     apiBaseUrl: "<?php echo esc_js($api_base_url); ?>",
     enabledExtensions: ["host-sync"]
   };
 </script>
-<script type="module" src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3-plus@3.0.1/dist/browser.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3-plus@latest/dist/browser.js"></script>
 ```
 
 ## React

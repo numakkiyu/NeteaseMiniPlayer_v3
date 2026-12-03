@@ -205,8 +205,19 @@ export function getGlobalConfig(): NMPv3Config {
   return readGlobalConfig();
 }
 
+/*
+ * 构建期由 vite.config.ts 的 define 注入，值来自 package.json 的 version。
+ * 测试环境（vitest）没有这层注入，用 typeof 兜底避免 ReferenceError。
+ */
+declare const __NMPV3_VERSION__: string | undefined;
+
+const NMPV3_VERSION =
+  typeof __NMPV3_VERSION__ === "string" && __NMPV3_VERSION__
+    ? __NMPV3_VERSION__
+    : "0.0.0-dev";
+
 export const NMPv3: NMPv3Global = {
-  version: "3.0.1",
+  version: NMPV3_VERSION,
   init,
   create: createNMPv3Player,
   upgradeLegacy,
@@ -323,6 +334,14 @@ function applyAttributes(
 
   if (typeof config.idleOpacity === "number") {
     element.setAttribute("idle-opacity", String(config.idleOpacity));
+  }
+
+  if (typeof config.fluidEdge === "boolean") {
+    element.setAttribute("fluid-edge", String(config.fluidEdge));
+  }
+
+  if (typeof config.followLyrics === "boolean") {
+    element.setAttribute("follow-lyrics", String(config.followLyrics));
   }
 }
 

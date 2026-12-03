@@ -1,12 +1,12 @@
 # 前端框架接入
 
 ::: tip 统一入口
-按具体技术栈查找分步教程时，先参阅 [NMPv3 集成指南](./integrations/)。本页只保留 NMPv3 轻量版在各框架中的接入细节速查。
+按具体技术栈查找分步教程时，先参阅 [NMPv3 集成指南](./integrations/)。本页只保留 NMPv3 轻量版在各框架中的接入细节速查
 :::
 
-NMPv3 使用原生 Web Component。多数框架只需导入自动注册入口，在模板或组件中输出 `<nmp-player>`。
+NMPv3 使用原生 Web Component。多数框架只需导入自动注册入口，在模板或组件中输出 `<nmp-player>`
 
-播放器自身不依赖 React、Vue、Lit、jQuery 或其他运行时库。
+播放器自身不依赖 React、Vue、Lit、jQuery 或其他运行时库
 
 ## Vite 或普通 TypeScript 项目
 
@@ -77,7 +77,7 @@ import "netease-mini-player-v3/auto";
 </template>
 ```
 
-如果 Vue 编译器警告未知元素，可以在项目构建配置中把 `nmp-player` 标记为自定义元素。
+如果 Vue 编译器警告未知元素，可以在项目构建配置中把 `nmp-player` 标记为自定义元素
 
 ## Next.js
 
@@ -102,7 +102,7 @@ export function NMPv3Player() {
 }
 ```
 
-不要在服务端组件中直接访问 `window.NMPv3`。
+不要在服务端组件中直接访问 `window.NMPv3`
 
 ## Nuxt
 

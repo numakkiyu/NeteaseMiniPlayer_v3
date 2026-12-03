@@ -91,6 +91,8 @@ export interface NMPv3PlusPlayerConfig {
   volume?: number;
   showLyrics?: boolean;
   showPlaylist?: boolean;
+  fluidEdge?: boolean;
+  followLyrics?: boolean;
   idleOpacity?: number;
   [key: string]: unknown;
 }

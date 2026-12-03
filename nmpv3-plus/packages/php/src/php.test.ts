@@ -18,6 +18,8 @@ describe("NMPv3+ PHP helper", () => {
         extensions: ["visualizer", "host-sync"],
         hostSync: true,
         pageLinking: false,
+        fluidEdge: true,
+        followLyrics: false,
       }),
     ).toEqual({
       "source-type": "local-json",
@@ -28,6 +30,8 @@ describe("NMPv3+ PHP helper", () => {
       "plus-extensions": "visualizer,host-sync",
       "host-sync": "true",
       "page-linking": "false",
+      "fluid-edge": "true",
+      "follow-lyrics": "false",
     });
   });
 

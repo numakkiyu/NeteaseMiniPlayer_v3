@@ -1,6 +1,6 @@
 # Astro
 
-Astro 的 Islands 架构允许在静态 HTML 中直接输出 `<nmp-player>`。NMPv3 的 ESM 包可以在 SSR 构建阶段安全解析，但自动注册入口必须通过 Astro 客户端脚本执行。
+Astro 的 Islands 架构允许在静态 HTML 中直接输出 `<nmp-player>`。NMPv3 的 ESM 包可以在 SSR 构建阶段安全解析，但自动注册入口必须通过 Astro 客户端脚本执行
 
 ## 前置环境依赖检查
 
@@ -22,7 +22,7 @@ npm install netease-mini-player-v3
 </script>
 ```
 
-Astro 会把普通 `<script>` 作为客户端模块打包，浏览器加载后注册 `<nmp-player>`。
+Astro 会把普通 `<script>` 作为客户端模块打包，浏览器加载后注册 `<nmp-player>`
 
 ### 全局 API 地址配置
 
@@ -40,7 +40,7 @@ Astro 会把普通 `<script>` 作为客户端模块打包，浏览器加载后�
 </script>
 ```
 
-`is:inline` 确保脚本不被 Astro 处理，直接输出到 HTML。
+`is:inline` 确保脚本不被 Astro 处理，直接输出到 HTML
 
 ## 核心功能接入代码示例
 
@@ -126,7 +126,7 @@ Astro 中可通过客户端脚本标签监听事件：
 
 ### 客户端脚本重复执行
 
-Astro 的 `<script>` 默认按模块加载，每个页面实例只会注册一次。NMPv3 的 `defineNMPv3` 也为幂等操作，重复调用不会报错。
+Astro 的 `<script>` 默认按模块加载，每个页面实例只会注册一次。NMPv3 的 `defineNMPv3` 也为幂等操作，重复调用不会报错
 
 ### 内容集合集成
 
@@ -142,11 +142,11 @@ import NMPv3Player from "../components/NMPv3Player.astro";
 
 ### 静态站点导出
 
-Astro 的 `output: "static"` 模式完全兼容 NMPv3，构建产物为纯 HTML 与 JS，无需服务端运行时。
+Astro 的 `output: "static"` 模式完全兼容 NMPv3，构建产物为纯 HTML 与 JS，无需服务端运行时
 
 ### 混合渲染
 
-对于需要 SSR 的页面，仍可在 `.astro` 组件中输出 `<nmp-player>`。服务端只生成 HTML，自动注册入口由客户端脚本执行。
+对于需要 SSR 的页面，仍可在 `.astro` 组件中输出 `<nmp-player>`。服务端只生成 HTML，自动注册入口由客户端脚本执行
 
 ### 自定义 API 代理
 
@@ -171,4 +171,4 @@ export default defineConfig({
 
 ### 性能优化
 
-NMPv3 脚本只在使用 `<nmp-player>` 的页面加载。Astro 的 Islands 机制不会在无播放器页面注入多余脚本。
+NMPv3 脚本只在使用 `<nmp-player>` 的页面加载。Astro 的 Islands 机制不会在无播放器页面注入多余脚本

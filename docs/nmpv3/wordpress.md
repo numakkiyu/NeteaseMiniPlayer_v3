@@ -1,8 +1,8 @@
 # WordPress Basic
 
-NMPv3 的 WordPress 方向是 Basic。它只负责在前台输出一个轻量播放器，不提供复杂后台、插件市场、皮肤包或本地音乐管理。
+NMPv3 的 WordPress 方向是 Basic。它只负责在前台输出一个轻量播放器，不提供复杂后台、插件市场、皮肤包或本地音乐管理
 
-高级 WordPress 后台、Gutenberg 区块和资源管理属于 [NMPv3+ WordPress 与 PHP](../nmpv3-plus/wordpress-php)。
+高级 WordPress 后台、Gutenberg 区块和资源管理属于 [NMPv3+ WordPress 与 PHP](../nmpv3-plus/wordpress-php)
 
 ## 基本思路
 

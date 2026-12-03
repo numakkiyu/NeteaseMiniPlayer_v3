@@ -17,6 +17,8 @@ export interface NMPv3PlusElementConfig {
   lyricsUrl?: string;
   translationLyricsUrl?: string;
   playlist?: boolean;
+  fluidEdge?: boolean;
+  followLyrics?: boolean;
   apiBaseUrl?: string;
   hostSync?: boolean;
   pageLinking?: boolean;
@@ -36,6 +38,8 @@ export type NMPv3PlusNativeElementProps = NMPv3PlusElementConfig & {
   "extension-style-url"?: string;
   "lyrics-url"?: string;
   "translation-lyrics-url"?: string;
+  "fluid-edge"?: boolean;
+  "follow-lyrics"?: boolean;
   "api-base-url"?: string;
   "host-sync"?: boolean;
   "page-linking"?: boolean;
@@ -92,6 +96,8 @@ export function toNMPv3PlusElementAttrs(
   setAttr(attrs, "lyrics-url", config.lyricsUrl);
   setAttr(attrs, "translation-lyrics-url", config.translationLyricsUrl);
   setAttr(attrs, "playlist", config.playlist);
+  setAttr(attrs, "fluid-edge", config.fluidEdge);
+  setAttr(attrs, "follow-lyrics", config.followLyrics);
   setAttr(attrs, "api-base-url", config.apiBaseUrl);
   setAttr(attrs, "host-sync", config.hostSync);
   setAttr(attrs, "page-linking", config.pageLinking);

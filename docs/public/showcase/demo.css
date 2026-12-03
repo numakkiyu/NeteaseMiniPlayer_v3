@@ -1,0 +1,57 @@
+html {
+  margin: 0;
+  background: #f3f4f6 url("./record.webp") center / cover no-repeat;
+  color: #25303b;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 100vh;
+  padding: 20px clamp(14px, 6vw, 38px) 48px;
+}
+
+#showcase-player {
+  width: min(100%, 504px);
+  min-width: 0;
+}
+
+.demo-options:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.demo-options button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid #adb5bf;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #283644;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-options button[aria-pressed="true"] {
+  border-color: #a83925;
+  color: #a83925;
+}
+
+.demo-options button:focus-visible {
+  outline: 2px solid #2465ab;
+  outline-offset: 2px;
+}

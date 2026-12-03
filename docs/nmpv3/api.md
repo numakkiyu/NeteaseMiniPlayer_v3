@@ -1,6 +1,6 @@
 # API 与配置
 
-NMPv3 提供浏览器全局对象和 ESM 导出。浏览器全局对象是 `window.NMPv3`，旧品牌别名是 `window.NeteaseMiniPlayer`。
+NMPv3 提供浏览器全局对象和 ESM 导出。浏览器全局对象是 `window.NMPv3`，旧品牌别名是 `window.NeteaseMiniPlayer`
 
 ## 全局对象
 
@@ -33,7 +33,7 @@ import {
 } from "netease-mini-player-v3";
 ```
 
-`defineNMPv3()` 会注册 `<nmp-player>` 并注入样式。`createNMPv3Player()` 会在指定 DOM 上创建播放器实例。
+`defineNMPv3()` 会注册 `<nmp-player>` 并注入样式。`createNMPv3Player()` 会在指定 DOM 上创建播放器实例
 
 ## 播放器实例
 
@@ -80,7 +80,7 @@ const state = element?.getState();
 const song = element?.getCurrentSong();
 ```
 
-TypeScript 项目可以使用导出的 `NMPv3PlayerElement` 类型声明 ref 或查询结果。
+TypeScript 项目可以使用导出的 `NMPv3PlayerElement` 类型声明 ref 或查询结果
 
 ## 配置对象
 
@@ -150,9 +150,9 @@ NMPv3 只需要代理支持这些网易云接口：
 /lyric
 ```
 
-代理路径有前缀时，将前缀作为 `api-base-url` 传入。
+代理路径有前缀时，将前缀作为 `api-base-url` 传入
 
-NMPv3 不要求代理提供登录、私有用户数据、下载 URL、本地音乐匹配或第三方音乐平台接口。
+NMPv3 不要求代理提供登录、私有用户数据、下载 URL、本地音乐匹配或第三方音乐平台接口
 
 ## 全局配置优先级
 

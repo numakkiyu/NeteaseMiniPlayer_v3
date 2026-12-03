@@ -38,4 +38,42 @@ describe("mergeLyrics", () => {
       { time: 1, text: "Original", translation: "Translation" },
     ]);
   });
+
+  it("supports 1~3 digit minutes and colon milliseconds", () => {
+    const parsed = parseLrc("[1:05.50]a\n[123:45]b\n[02:03:25]c");
+
+    // parseLrc 会对结果按时间升序排序
+    expect(parsed.map((line) => Math.round(line.time * 100) / 100)).toEqual([
+      65.5,
+      123.25,
+      123 * 60 + 45,
+    ]);
+  });
+
+  it("applies the global offset tag", () => {
+    const parsed = parseLrc("[offset:+500]\n[00:10.00]a\n[00:20.00]b");
+
+    expect(Math.round(parsed[0].time * 100) / 100).toBe(9.5);
+    expect(Math.round(parsed[1].time * 100) / 100).toBe(19.5);
+  });
+
+  it("never produces negative time when offset is large", () => {
+    const parsed = parseLrc("[offset:+5000]\n[00:01.00]a");
+
+    expect(parsed[0].time).toBe(0);
+  });
+
+  it("matches translation lines within 500ms instead of requiring exact equality", () => {
+    const merged = mergeLyrics("[00:10.00]原文", "[00:10.30]译文");
+
+    expect(merged[0].translation).toBe("译文");
+  });
+
+  it("does not reuse one translation line twice", () => {
+    const merged = mergeLyrics("[00:10.00]a\n[00:10.10]b", "[00:10.05]译文");
+
+    const withTranslation = merged.filter((line) => line.translation);
+
+    expect(withTranslation).toHaveLength(1);
+  });
 });

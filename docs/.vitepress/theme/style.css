@@ -3,9 +3,6 @@
   --vp-c-brand-2: #ff6b35;
   --vp-c-brand-3: #ff8a50;
   --vp-c-brand-soft: rgba(255, 107, 53, 0.14);
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #e84d2a, #121316);
-  --nmp-doc-accent-blue: #2f6feb;
   --nmp-doc-surface: rgba(255, 255, 255, 0.78);
   --nmp-doc-border: rgba(30, 35, 48, 0.1);
   --vp-font-family-base:
@@ -19,7 +16,6 @@
   --vp-c-brand-2: #ff6b35;
   --vp-c-brand-3: #d94b2c;
   --vp-c-brand-soft: rgba(255, 138, 80, 0.16);
-  --nmp-doc-accent-blue: #78a6ff;
   --nmp-doc-surface: rgba(23, 25, 33, 0.82);
   --nmp-doc-border: rgba(246, 248, 252, 0.1);
 }
@@ -34,47 +30,6 @@
   height: 28px;
   border-radius: 7px;
   object-fit: cover;
-}
-
-.VPHome {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 107, 53, 0.08),
-    transparent 320px
-  );
-}
-
-.VPHero .text {
-  max-width: 760px;
-}
-
-.VPHero .name {
-  max-width: 960px;
-  font-size: 72px;
-  line-height: 1.08;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
-.VPHero .tagline {
-  max-width: 680px;
-  line-height: 1.75;
-}
-
-.VPFeature {
-  border: 1px solid var(--nmp-doc-border);
-  border-radius: 8px;
-  background: var(--nmp-doc-surface);
-  transition:
-    border-color 180ms ease,
-    transform 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.VPFeature:hover {
-  border-color: rgba(255, 107, 53, 0.36);
-  box-shadow: 0 18px 48px rgba(18, 19, 22, 0.08);
-  transform: translateY(-2px);
 }
 
 .VPDoc table {
@@ -116,26 +71,6 @@
 
 .vp-doc h3 {
   margin-top: 24px;
-}
-
-.nmp-doc-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 18px 0 24px;
-}
-
-.nmp-doc-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  border: 1px solid var(--nmp-doc-border);
-  border-radius: 999px;
-  padding: 4px 11px;
-  background: var(--nmp-doc-surface);
-  color: var(--vp-c-text-2);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .nmp-doc-callout {
@@ -252,12 +187,6 @@
 }
 
 @media (max-width: 640px) {
-  .VPHero .name {
-    max-width: 100%;
-    font-size: 34px;
-    white-space: normal;
-  }
-
   .bhcn-footer__inner {
     flex-direction: column;
     gap: 10px;
@@ -276,12 +205,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .VPFeature,
   .nmp-doc-link-card {
     transition: none;
   }
 
-  .VPFeature:hover,
   .nmp-doc-link-card:hover {
     transform: none;
   }

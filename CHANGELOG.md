@@ -2,7 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## 3.0.3 (Unreleased)
+
+### Added
+
+- Floating players can dock against the viewport edge. Click or tap the docked indicator to reopen the player. Set `fluid-edge="false"` to disable the effect.
+- Lyrics scroll in sync with playback, support translations, and let listeners click a line to seek to it.
+- Floating players have a separate lyrics display. Use the toolbar to toggle it or set `follow-lyrics="false"` to start with it hidden.
+- The progress bar previews the target timestamp on hover and during a drag. Playback seeks when the pointer is released.
+- NMPv3+ exposes the new floating-player options through its element adapters, PHP helpers, and WordPress integration.
+
+### Changed
+
+- Updated the player card, cover, controls, and six color palettes. The card keeps a consistent height as lyrics change.
+- Both sliders support keyboard adjustment. Playlists support arrow keys, Home, End, and Escape.
+- LRC parsing supports track offsets and matches translated lines to the nearest timestamp.
+
+### Fixed
+
+- Fixed double adjustments on the progress and volume sliders. Shortcuts follow keyboard focus across players and preserve Space activation on buttons.
+- Cancelling a drag restores the playback position. Changing tracks cancels a drag in progress.
+- Playlist updates preserve keyboard focus. Selecting a track returns keyboard focus to the playlist button and shows the floating lyrics again when enabled.
+- Playlist panels choose an opening direction based on available space.
+- API and media URLs are validated. Set `api-base-url` and `storage-key` on the element or through the JavaScript configuration.
+
+## 3.0.2 - 2026-10-23
 
 ### Added
 

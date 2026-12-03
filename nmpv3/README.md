@@ -1,8 +1,8 @@
 # netease-mini-player-v3
 
-NMPv3 是 NeteaseMiniPlayer v3 的轻量播放器包。它面向公开网页、博客、CMS、静态站点、普通 WordPress 前台和前端项目中的基础网易云音乐嵌入。
+NMPv3 是 NeteaseMiniPlayer v3 的轻量播放器包。它面向公开网页、博客、CMS、静态站点、普通 WordPress 前台和前端项目中的基础网易云音乐嵌入
 
-这个包的目标很明确：默认只用一个 JavaScript 文件完成播放器加载，不要求额外 CSS 文件，也不引入 React、Vue、Lit、jQuery 等运行时依赖。
+通过一个 JavaScript 文件加载播放器和样式，运行时零依赖
 
 ## 适合场景
 
@@ -12,7 +12,7 @@ NMPv3 是 NeteaseMiniPlayer v3 的轻量播放器包。它面向公开网页、�
 - 在 React、Vue 3、Nuxt、Next.js、Astro、Svelte 项目中使用原生 `<nmp-player>`
 - 需要保留 v2 短代码或旧 DOM 写法的迁移场景
 
-如果项目需要插件、皮肤包、自定义音乐来源、自定义歌词来源或宿主页面联动，请使用 `netease-mini-player-v3-plus`。
+如果项目需要插件、皮肤包、自定义音乐来源、自定义歌词来源或宿主页面联动，请使用 `netease-mini-player-v3-plus`
 
 ## 安装
 
@@ -33,10 +33,10 @@ pnpm add netease-mini-player-v3
 ></nmp-player>
 ```
 
-生产页面建议固定版本号：
+`@latest` 会自动跟随 npm 发布版本。需要锁定版本时，可改用具体版本号
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.2/dist/nmpv3.min.js"></script>
 ```
 
 也可以使用 unpkg：
@@ -101,20 +101,23 @@ dist/
 
 常用属性：
 
-| 属性           | 说明                                                             |
-| -------------- | ---------------------------------------------------------------- |
-| `song-id`      | 网易云单曲 ID                                                    |
-| `playlist-id`  | 网易云歌单 ID                                                    |
-| `theme`        | `auto`、`light` 或 `dark`                                        |
-| `layout`       | `mini`、`compact` 或 `dock`                                      |
-| `embed-mode`   | `article` 或 `page`                                              |
-| `position`     | `static`、`top-left`、`top-right`、`bottom-left`、`bottom-right` |
-| `api-base-url` | 自定义 NeteaseCloudMusicApi 兼容代理                             |
-| `scale`        | 等比例缩放档位，`1`-`10`（默认 `5`）或 `auto`                    |
+| 属性            | 说明                                                             |
+| --------------- | ---------------------------------------------------------------- |
+| `song-id`       | 网易云单曲 ID                                                    |
+| `playlist-id`   | 网易云歌单 ID                                                    |
+| `theme`         | `auto`、`light` 或 `dark`                                        |
+| `layout`        | `mini`、`compact` 或 `dock`                                      |
+| `embed-mode`    | `article` 或 `page`                                              |
+| `position`      | `static`、`top-left`、`top-right`、`bottom-left`、`bottom-right` |
+| `api-base-url`  | 自定义 NeteaseCloudMusicApi 兼容代理                             |
+| `scale`         | 等比例缩放档位，`1`-`10`（默认 `5`）或 `auto`                    |
+| `lyric`         | 内置歌词，默认显示                                               |
+| `follow-lyrics` | 悬浮播放器的外置歌词，默认开启，工具栏可切换（3.0.3 起）         |
+| `fluid-edge`    | 可拖拽悬浮播放器的贴边动画，默认开启（3.0.3 起）                 |
 
 ## 缩放档位
 
-播放器整体按档位等比例缩放（宽度、高度、字号、封面、图标、圆角同步变化），不会拉伸变形。
+播放器整体按档位等比例缩放（宽度、高度、字号、封面、图标、圆角同步变化），不会拉伸变形
 
 | 档位   | 缩放比例 | 宽度（compact 布局） |
 | ------ | -------- | -------------------- |
@@ -153,19 +156,19 @@ NMPv3.setGlobalConfig({ scale: "auto" });
 {nmpv3:song=1901371647, scale=7}
 ```
 
-`auto` 等价于 5 档（1.0×），不做视口比例放大。
+`auto` 等价于 5 档（1.0×），不做视口比例放大
 
 真正处理窄屏的是**容器适配**：最终缩放 = 档位比例 × min(1, 可用宽度 ÷ 设计宽度)。
-设计宽度按布局取：compact/dock 为 420px、article 为 360px、mini 为 320px。
+设计宽度按布局取：compact/dock 为 420px、article 为 360px、mini 为 320px
 
 所以手机上不会把播放器拉扁——宽度和内部尺寸（封面、字号、间距）用同一个因子缩小，
-整体等比收进容器。手动选 10 档也不会溢出屏幕，只是同样被压到容器宽度。
+整体等比收进容器。手动选 10 档也不会溢出屏幕，只是同样被压到容器宽度
 
-窗口尺寸变化时会重新计算。
+窗口尺寸变化时会重新计算
 
 ## 配色色板
 
-内置 6 套色板，每套内含**明亮系与暗色系两份种子**——页面明亮时自动用浅色版本、暗色时用深色版本，不需要再单独选「深色版」或「浅色版」。
+内置 6 套色板，每套内含**明亮系与暗色系两份种子**——页面明亮时自动用浅色版本、暗色时用深色版本，不需要再单独选「深色版」或「浅色版」
 
 | 中文名 | 后台简称 | 主色   | 气质                   |
 | ------ | -------- | ------ | ---------------------- |
@@ -211,8 +214,8 @@ const info = player.getPaletteInfo();
 
 `paletteFollowHost`（默认 `true`）控制色相是否借用宿主页面：
 
-- **开启**：采样播放器最近的背景祖先，若有明显色相（彩度 ≥ 0.03），按 85% 宿主 + 15% 色板的比例拉拢色相。
-- **关闭**：色相完全用色板。
+- **开启**：采样播放器最近的背景祖先，若有明显色相（彩度 ≥ 0.03），按 85% 宿主 + 15% 色板的比例拉拢色相
+- **关闭**：色相完全用色板
 
 无论开关如何，**明暗永远按下面的顺序判定**：
 
@@ -220,7 +223,7 @@ const info = player.getPaletteInfo();
 2. `theme="auto"` 时采样宿主背景亮度决定明暗
 3. 采不到背景（如全透明）才回退系统偏好
 
-这个开关只影响色相，不影响明暗——关掉色相跟随不会让亮页面里的播放器变成深色。
+这个开关只影响色相，不影响明暗——关掉色相跟随不会让亮页面里的播放器变成深色
 
 ```html
 <nmp-player
@@ -237,7 +240,7 @@ const info = player.getPaletteInfo();
 - 对比度自动兜底：正文 ≥ 7:1、次要 ≥ 4.5:1、强调 ≥ 3:1，不足时只压明度不动色相
 - 呼吸动画的 4 个色分别取主色、相似色、两个分裂互补色，全国 alpha 0.12–0.26
 
-旧版成对色板 id（`mint`/`forest`/`ocean`/`sky`/`butter`/`plum`/`lilac`/`pearl`/`graphite`/`ember`）会自动映射到新的融合色板，已写的配置不会失效。
+旧版成对色板 id（`mint`/`forest`/`ocean`/`sky`/`butter`/`plum`/`lilac`/`pearl`/`graphite`/`ember`）会自动映射到新的融合色板，已写的配置不会失效
 
 ## 宿主隔离
 
@@ -266,7 +269,7 @@ const info = player.getPaletteInfo();
 
 ## API 代理
 
-NMPv3 默认使用项目内置的 NeteaseCloudMusicApi 兼容代理。部署到生产环境时，建议使用自己的代理地址。
+NMPv3 默认使用项目内置的 NeteaseCloudMusicApi 兼容代理。部署到生产环境时，建议使用自己的代理地址
 
 按播放器设置：
 
@@ -307,7 +310,7 @@ window.NMPv3.setApiBaseUrl("/api/netease");
 [nmpv3 song="1901371647" theme="dark" layout="mini"]
 ```
 
-主题代码也可以调用 `nmpv3_render_player(array(...))` 输出播放器。
+主题代码也可以调用 `nmpv3_render_player(array(...))` 输出播放器
 
 ## 本地开发
 
@@ -342,7 +345,7 @@ NMPv3 不包含：
 - 宿主页面自动联动
 - WordPress 高级后台或 Gutenberg 区块
 
-这些能力属于 NMPv3+。
+这些能力属于 NMPv3+
 
 ## 相关文档
 
